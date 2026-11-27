@@ -1,175 +1,330 @@
-# CompeTask — funcionalidades de comunidade e lembretes
+# ✅ CompeTask
 
-Este documento registra as mudanças implementadas para gerenciamento de membros e exclusões em comunidades, além do cancelamento de lembretes quando uma tarefa é concluída.
+**Aplicativo de gestão de tarefas com comunidades, check-ins, ranking e lembretes**
 
-## Resumo
+Projeto prático desenvolvido no CEFET-MG.
 
-- O backend disponibiliza uma lista de membros ativos de uma comunidade.
-- Um membro comum pode sair da comunidade; o administrador da comunidade não pode sair.
-- A saída mantém o histórico de mensagens, mas remove os check-ins do usuário naquela comunidade.
-- A exclusão de uma comunidade também remove seus registros dependentes.
-- Concluir uma tarefa cancela seu lembrete e remove notificações pendentes não lidas.
-- O frontend apresenta a nova lista de membros, identifica o administrador e oferece a saída da comunidade aos membros que não são administradores.
+- 🎥 Vídeo de apresentação: _[adicionar link]_
+- 📊 Slides de apresentação: _[adicionar link]_
+- 📄 Documentação do projeto: _[adicionar link]_
+- 🌐 API em produção: https://competask.onrender.com
 
-## Backend
+**Contatos:** _[e-mail / Instagram / GitHub dos integrantes]_
 
-Código localizado em `pp_competask_backend/pp_competask`.
+---
 
-### Listar membros
+## 📌 Sumário
 
-**Endpoint:** `GET /api/v1/comunidades/{id}/membros`
+- [📖 Sobre o Projeto](#-sobre-o-projeto)
+- [❗ Problema e Motivação](#-problema-e-motivação)
+- [💡 Proposta de Solução](#-proposta-de-solução)
+- [🚀 Principais Funcionalidades](#-principais-funcionalidades)
+- [🧩 Arquitetura do Sistema](#-arquitetura-do-sistema)
+- [🛠️ Tecnologias Utilizadas](#️-tecnologias-utilizadas)
+- [📡 Principais Endpoints da API](#-principais-endpoints-da-api)
+- [🔐 Segurança do Sistema](#-segurança-do-sistema)
+- [📁 Estrutura do Repositório](#-estrutura-do-repositório)
+- [▶️ Como Executar o Projeto](#️-como-executar-o-projeto)
+- [🔑 Variáveis de Ambiente](#-variáveis-de-ambiente)
+- [📱 Gerando o App Android](#-gerando-o-app-android)
+- [🧪 Testes](#-testes)
+- [🎓 Contexto Acadêmico](#-contexto-acadêmico)
+- [👨‍💻 Autores](#-autores)
 
-- Requer autenticação.
-- A resposta contém os membros ativos da comunidade.
-- Somente alguém que ainda seja membro ativo pode consultar a lista.
-- A lista é ordenada com o administrador primeiro e, em seguida, pelo nome.
-- Cada item usa o DTO de membro da comunidade e inclui ID e nome do usuário, indicação de administrador e pontuação.
-- Comunidade inexistente resulta em `404 Not Found`; usuário que não pertence à comunidade recebe `403 Forbidden`.
+---
 
-### Sair de uma comunidade
+## 📖 Sobre o Projeto
 
-**Endpoint:** `DELETE /api/v1/comunidades/{id}/membros/me`
+O **CompeTask** é um aplicativo para organizar tarefas e manter a constância nos estudos e no trabalho, combinando **produtividade pessoal** com **motivação coletiva**. O usuário cria e acompanha suas próprias tarefas, usa um cronômetro para registrar o tempo de execução e pode entrar em **comunidades**, onde as tarefas são compartilhadas, os membros comprovam a execução por meio de **check-ins com foto** e disputam posições em um **ranking**.
 
-- Requer autenticação; a identidade do membro vem da sessão autenticada, não de um ID enviado pelo cliente.
-- Usuário sem vínculo ativo recebe `404 Not Found`.
-- Se o membro for o administrador, a operação é recusada com `409 Conflict`.
-- Para um membro comum:
-  1. As imagens associadas aos seus check-ins naquela comunidade são removidas do serviço de imagens.
-  2. Os check-ins são excluídos e sua pontuação no vínculo é zerada.
-  3. Notificações pendentes e não lidas de tarefas comunitárias destinadas a esse membro são removidas.
-  4. O vínculo não é apagado: fica inativo e recebe a data/hora de saída. A resposta de sucesso é `204 No Content`.
+O sistema é composto por uma API REST (Spring Boot) e um aplicativo híbrido (Ionic + Angular + Capacitor) que roda no navegador e como app Android, com lembretes por **notificações locais** e **push (Firebase Cloud Messaging)**.
 
-Manter o vínculo inativo permite preservar o relacionamento histórico do usuário com a comunidade. Mensagens não são apagadas. Caso o usuário volte à comunidade, o vínculo existente é reativado, em vez de criar outro.
+## ❗ Problema e Motivação
 
-As consultas de comunidades do usuário, listagens de membros, validações para enviar mensagens/check-ins e agendamento de lembretes consideram apenas vínculos ativos. A saída também mantém a pontuação do vínculo fora do ranking, pois os check-ins que a originaram foram removidos.
+Organizar a rotina sozinho costuma falhar por falta de constância e de cobrança. Entre os problemas mais comuns:
 
-### Mensagens de membros que saíram
+- Tarefas espalhadas em anotações, mensagens e na memória;
+- Esquecimento de prazos e falta de lembretes confiáveis;
+- Pouca visibilidade do tempo realmente gasto em cada atividade;
+- Ausência de motivação e de comprovação em tarefas feitas em grupo;
+- Dificuldade de manter hábitos sem acompanhamento de outras pessoas.
 
-As mensagens são preservadas no histórico. O DTO de resposta de mensagem agora contém `autorSaiu`, calculado com base no vínculo ativo do autor naquela comunidade. Isso permite apresentar uma indicação no chat sem excluir ou alterar o conteúdo original da mensagem.
+## 💡 Proposta de Solução
 
-### Excluir comunidade e registros associados
+O CompeTask reúne em um só lugar:
 
-**Endpoint existente:** `DELETE /api/v1/comunidades/{id}`
+- 📝 **Tarefas pessoais** com prioridade, data de realização e lembrete;
+- ⏱️ **Cronômetro** para medir o tempo de execução de cada tarefa;
+- 👥 **Comunidades** públicas ou privadas com tarefas compartilhadas, chat e ranking;
+- 📸 **Check-ins com foto** que comprovam a conclusão de tarefas da comunidade;
+- 🔥 **Streak** (sequência de dias com atividade) para incentivar a constância;
+- 🔔 **Lembretes** locais e por push, mesmo com o app fechado.
 
-A exclusão é executada em uma transação de banco de dados e limpa os dados dependentes antes de remover a comunidade:
+## 🚀 Principais Funcionalidades
 
-1. Remove imagens de check-ins vinculados à comunidade.
-2. Remove a imagem da comunidade.
-3. Remove notificações de tarefas da comunidade, lidas ou não.
-4. Exclui os check-ins.
-5. Exclui as mensagens.
-6. Exclui as tarefas comunitárias.
-7. Exclui a comunidade e seus vínculos de membros, que são removidos por cascata da relação configurada no modelo.
+### 👤 Usuários
+- Cadastro, login e verificação de e-mail disponível
+- Sessão persistente com renovação automática do acesso (token de sessão válido por 30 dias)
+- Edição de perfil, foto (com ajuste/recorte) e exclusão de conta
+- Streak diário de atividade
 
-Comunidade inexistente resulta em `404 Not Found`. Falha ao excluir imagens resulta em `500 Internal Server Error`.
+### 📝 Tarefas pessoais
+- Criação, edição e exclusão de tarefas
+- Prioridade, data de realização, descrição e lembrete (data e hora)
+- Marcação de conclusão (cancela o lembrete e remove notificações pendentes)
+- Visualização por dia, com abas para todos os dias do mês e navegação entre meses
 
-As chamadas ao serviço externo de imagens não participam da transação do banco. Assim, uma falha externa pode impedir a conclusão da exclusão e a operação não oferece atomicidade entre banco de dados e serviço de imagens.
+### ⏱️ Cronômetro
+- Iniciar, pausar e retomar a contagem de tempo
+- Tempo de execução salvo na própria tarefa
 
-### Lembretes e tarefas concluídas
+### 👥 Comunidades
+- Comunidades **públicas** (entrada direta) e **privadas** (código e senha de acesso)
+- Criação, edição e exclusão, com foto
+- Tarefas compartilhadas entre os membros
+- **Aba Membros**: lista de membros ativos, administrador em destaque e pontuação
+- Saída da comunidade (o administrador não pode sair); o histórico de mensagens é preservado
+- **Chat em tempo real** via WebSocket, com indicação de autores que já saíram
+- **Ranking** por período: semanal, mensal e anual
 
-Quando uma tarefa é marcada como concluída — seja pela atualização da tarefa ou pelo endpoint de alternância de conclusão — o backend:
+### 📸 Check-ins
+- Comprovação de tarefas da comunidade com descrição e foto
+- Fotos armazenadas no Cloudinary
+- Check-in remove a notificação pendente da tarefa e pontua no ranking
 
-- limpa a data e a hora do lembrete;
-- remove notificações ainda não lidas associadas à tarefa;
-- mantém notificações já lidas como histórico.
+### 🔔 Notificações e lembretes
+- Notificações em tempo real e histórico com marcação de lida
+- **Notificações locais** agendadas no Android (funcionam offline)
+- **Push via Firebase Cloud Messaging**, com reenvio automático por até uma hora em caso de falha
+- Controle para não exibir o mesmo lembrete duas vezes (push e local)
 
-Ao reabrir uma tarefa, o lembrete removido não é restaurado automaticamente; será necessário configurá-lo novamente.
+## 🧩 Arquitetura do Sistema
 
-Para tarefas de comunidade, o processamento periódico considera somente membros ativos e não cria uma notificação para um membro que já fez check-in daquela tarefa. Um check-in também remove a notificação pendente e não lida daquele usuário para a tarefa.
+O backend segue uma arquitetura em camadas:
 
-### Persistência e compatibilidade
+```
+Controller  →  recebe as requisições HTTP
+Service     →  regras de negócio
+Repository  →  persistência (Spring Data JPA)
+DTOs        →  transferência segura de dados
+Security    →  autenticação JWT e filtros
+WebSocket   →  chat em tempo real (STOMP)
+```
 
-O vínculo de membro passou a armazenar estado ativo (`ativo`, com valor padrão `true`) e data/hora de saída (`dataSaida`). Com `ddl-auto: update`, o Hibernate pode adicionar as novas colunas ao banco existente na inicialização da aplicação. Ambientes com estratégia de migração própria devem incluir essas colunas na respectiva migração antes de implantar a aplicação.
+O frontend é organizado em **páginas** (rotas com carregamento sob demanda), **serviços** (consumo da API, push, lembretes, sessão), **modelos**, **interceptors** (autenticação e indicador de carregamento) e **guards** (controle de sessão).
 
-## Frontend
+```
+App Ionic/Angular (web + Android)
+        │  HTTP (REST) + WebSocket (STOMP)
+        ▼
+API Spring Boot ──► PostgreSQL
+        ├──► Cloudinary (imagens)
+        └──► Firebase Cloud Messaging (push)
+```
 
-Código localizado em `pp_competask_frontend`.
+## 🛠️ Tecnologias Utilizadas
 
-### Tela inicial de tarefas
+### 🔙 Backend
+- Java 21
+- Spring Boot 3.5
+- Spring Web, Spring Validation
+- Spring Data JPA + Hibernate
+- Spring Security + JWT (jjwt)
+- Spring WebSocket (STOMP)
+- PostgreSQL (driver MySQL também disponível no `pom.xml`)
+- Cloudinary (armazenamento de imagens)
+- Firebase Admin SDK (push)
+- springdoc-openapi (Swagger UI)
+- Lombok, Maven (wrapper incluído)
+- Docker
 
-Ao abrir as páginas de tarefas e notificações, a data atual é selecionada, mesmo que não haja itens para esse dia. Todos os dias do mês aparecem nas abas; as setas permitem acessar outros meses.
+### 🔜 Frontend
+- Ionic 8 + Angular 20
+- TypeScript
+- Capacitor 8 (Android): Câmera, Notificações Locais, Push Notifications, Haptics, Keyboard, Status Bar
+- STOMP.js + SockJS (chat em tempo real)
+- RxJS
+- SCSS
 
-### Notificações locais no Android
+## 📡 Principais Endpoints da API
 
-Os lembretes futuros das tarefas pessoais e das comunidades são sincronizados e agendados no celular ao abrir ou retornar ao aplicativo, e após alterações locais em tarefas, participação ou check-ins. O aplicativo solicita permissão para notificações quando necessário. Ao sair da conta, os lembretes agendados dela são cancelados.
+Todos sob o prefixo `/api/v1`. Exceto login, cadastro, renovação/saída de sessão e verificação de e-mail, todos exigem autenticação (`Authorization: Bearer <token>`).
 
-Na primeira abertura no Android, o aplicativo solicita as permissões de câmera e notificações. Permissões negadas podem ser alteradas nas configurações do aparelho. A galeria usa o seletor de imagens do sistema.
+| Recurso | Endpoints |
+| --- | --- |
+| **Usuários** (`/usuarios`) | `POST /` (cadastro) · `POST /login` · `POST /sessao/renovar` · `POST /sessao/sair` · `GET /checkEmail` · `GET /me` · `PUT /me` · `PATCH /me/foto` · `PATCH /me/excluir` |
+| **Tarefas** (`/tarefas`) | `GET /minhas` · `GET /{id}` · `POST /` · `PUT /{id}` · `DELETE /{id}` · `PATCH /conclusao/{id}` · `PATCH /timer/{id}` · `POST /comunidade` |
+| **Comunidades** (`/comunidades`) | `GET /` · `GET /publicas` · `GET /minhas` · `POST /` · `PUT /{id}` · `DELETE /{id}` · `PATCH /foto/{id}` · `POST /entrar/{id}` · `POST /entrar-privada` · `GET /{id}/acesso` · `GET /{id}/membros` · `DELETE /{id}/membros/me` · `GET /{id}/tarefas` · `GET /{id}/ranking` · `GET /{id}/mensagens` |
+| **Check-ins** (`/checkins`) | `POST /` · `POST /imagens` · `GET /comunidade/{id}` · `DELETE /{id}` |
+| **Notificações** (`/notificacoes`) | `GET /` · `PATCH /{id}/lida` · `POST /dispositivos` · `DELETE /dispositivos` |
 
-Os lembretes também usam **Firebase Cloud Messaging** no Android. O aplicativo registra o aparelho para a conta autenticada e o backend envia mensagens quando processa lembretes. Os agendamentos locais continuam funcionando offline; o aplicativo mantém um registro de entrega para evitar apresentar o mesmo lembrete tanto pelo Firebase quanto localmente.
+- **WebSocket (chat):** endpoint `/ws-chat`, destinos de aplicação com prefixo `/app` e tópicos com prefixo `/topico`.
+- A coleção de requisições para testar a API no [Insomnia](https://insomnia.rest/) está em [`competask_insomnia.yaml`](competask_insomnia.yaml).
 
-O envio remoto é tentado novamente por até uma hora em caso de falha. Notificações lidas, lembretes excluídos e dispositivos desvinculados não são reenviados. O Firebase e o Android não garantem entrega imediata: falta de internet, otimizações de bateria ou o aplicativo ter sido forçado a parar podem atrasar ou impedir o push. Se o agendamento local falhar enquanto o push estiver sendo processado, um lembrete pode não ser exibido; falhas são registradas no log, sem aviso na tela.
+## 🔐 Segurança do Sistema
 
-Para configurar:
+- 🔒 Autenticação com **JWT** e token de sessão renovável (revogado no logout)
+- 🧾 Identidade do usuário obtida do token, nunca de IDs enviados pelo cliente
+- ✔️ Validação de dados no backend
+- 🛡️ Regras de negócio aplicadas no servidor (por exemplo, o administrador não pode sair da comunidade e só membros ativos acessam dados dela)
+- 🧱 Uso de DTOs para não expor dados sensíveis
+- 🔑 Segredos (JWT, Cloudinary, banco, credenciais do Firebase) lidos de **variáveis de ambiente**, nunca versionados
 
-1. Cadastre o pacote Android `io.ionic.starter` no projeto Firebase e coloque o `google-services.json` em `pp_competask_frontend/android/app/`.
-2. No backend, configure `GOOGLE_APPLICATION_CREDENTIALS` com o caminho da chave privada da conta de serviço. No Render, use um arquivo secreto e a variável de ambiente correspondente. **Nunca coloque essa chave no repositório ou no aplicativo.**
-3. Implante o backend e gere novamente o app Android após `npm run build` e `npx cap sync android`. Faça login e permita notificações no aparelho para registrar o dispositivo.
+## 📁 Estrutura do Repositório
 
-O backend usa o fuso horário do servidor para processar os lembretes; configure-o para corresponder ao horário usado no aplicativo. Se todos usarem o horário de Brasília, por exemplo, configure `TZ=America/Sao_Paulo` no Render. O modelo atual não armazena fusos horários diferentes por usuário. As tabelas `tbdispositivo_push` e `tbpush_pendente` são criadas com `ddl-auto: update`; ambientes com migração própria devem criá-las antes da implantação.
+```
+CompeTask/
+├── competask_insomnia.yaml          # Coleção de requisições da API
+├── pp_competask_backend/
+│   └── pp_competask/                # API Spring Boot
+│       ├── Dockerfile
+│       ├── pom.xml
+│       └── src/main/java/br/cefetmg/pp_competask/
+│           ├── config/              # WebSocket
+│           ├── controller/          # Endpoints REST
+│           ├── dto/                 # Objetos de transferência
+│           ├── model/               # Entidades JPA
+│           ├── repository/          # Repositórios Spring Data
+│           ├── security/            # JWT e Spring Security
+│           └── service/             # Regras de negócio
+└── pp_competask_frontend/           # App Ionic + Angular
+    ├── android/                     # Projeto Android (Capacitor)
+    └── src/app/
+        ├── pages/                   # Telas (login, tarefas, comunidades, timer...)
+        ├── services/                # Consumo da API, push, lembretes, sessão
+        ├── models/                  # Interfaces de dados
+        └── components/              # Componentes reutilizáveis
+```
 
-Como o agendamento é local, mudanças feitas em outro aparelho só são refletidas após o aplicativo ser aberto e sincronizado com a internet. O Android pode atrasar lembretes conforme as configurações de bateria e de alarmes exatos. O aviso na tela depende também das configurações de notificações do aparelho.
+## ▶️ Como Executar o Projeto
 
-O aplicativo Android usa o nome **CompeTask** e ícones derivados da logo para o aplicativo e os lembretes.
-O ícone pequeno da notificação é monocromático, conforme o Android; a logo colorida também é incluída e sua exibição depende da versão e das configurações do aparelho. Notificações já exibidas não são atualizadas.
-Após instalar as dependências, execute `npx cap sync android` em `pp_competask_frontend` e gere novamente o aplicativo Android.
+### 📋 Pré-requisitos
 
-### Sessão
+- Java 21+
+- Node.js (LTS) e npm
+- Ionic CLI (`npm install -g @ionic/cli`)
+- PostgreSQL
+- Conta no [Cloudinary](https://cloudinary.com/) (upload de imagens)
+- Git
+- _(Opcional)_ Android Studio e um projeto no Firebase, para gerar o app Android com push
 
-O aplicativo restaura a sessão ao abrir quando o token de acesso está válido. Depois que ele expira, o backend renova o acesso usando um token de sessão válido por 30 dias, sem armazenar a senha no aparelho. A saída remove a sessão local e tenta revogá-la no servidor; se estiver offline, a revogação no servidor não é garantida. Uma sessão expirada exige novo login.
+### 1. Clonar o repositório
 
-É necessário implantar o backend atualizado antes do aplicativo. A tabela `tbsessao` é criada pelo Hibernate com `ddl-auto: update`; ambientes com migrações próprias precisam criá-la antes da implantação. Logins anteriores à atualização precisam ser feitos novamente para receber um token de renovação.
+```bash
+git clone <url-do-repositorio>
+cd CompeTask
+```
 
-### Aba de membros
+### 2. Banco de dados
 
-A tela de detalhe da comunidade agora tem a aba **Membros**. Ela:
+Crie o banco no PostgreSQL:
 
-- consulta `GET /api/v1/comunidades/{id}/membros`;
-- mostra nome e pontuação dos membros ativos;
-- identifica o usuário atual com “Você”;
-- destaca o administrador da comunidade;
-- informa o estado de carregamento e apresenta mensagem caso não seja possível obter a lista.
+```sql
+CREATE DATABASE pp_bd_competask;
+```
 
-### Ação de saída
+As tabelas são criadas automaticamente pelo Hibernate na primeira execução (`ddl-auto: update`).
 
-Na aba **Membros**, usuários que não são administradores veem a ação **Sair da comunidade**. A interface:
+### 3. Backend
 
-- pede confirmação antes de continuar;
-- informa que os check-ins do usuário naquela comunidade serão excluídos;
-- mostra o estado “Saindo...” durante a requisição;
-- chama `DELETE /api/v1/comunidades/{id}/membros/me`;
-- em caso de sucesso, desconecta o chat e retorna à lista de comunidades;
-- em caso de falha, mantém a tela e apresenta a mensagem de erro.
+```bash
+cd pp_competask_backend/pp_competask
 
-O botão não é exibido para o administrador. A regra de negócio também é validada no backend, portanto não depende da interface para ser aplicada.
+# defina as variáveis de ambiente (veja a seção abaixo) e execute:
+./mvnw spring-boot:run          # Linux/macOS
+mvnw.cmd spring-boot:run        # Windows
+```
 
-### Chat
+A API sobe em `http://localhost:8080` e a documentação Swagger fica em `http://localhost:8080/docs`.
 
-O modelo de mensagem reconhece o campo opcional `autorSaiu`. Quando o backend indica que o autor não pertence mais à comunidade, a mensagem é acompanhada da indicação **(saiu da comunidade)**. O histórico e o conteúdo das mensagens continuam visíveis.
+**Com Docker:**
 
-## Arquivos principais
+```bash
+cd pp_competask_backend/pp_competask
+docker build -t competask-backend .
+docker run -p 8080:8080 \
+  -e DATASOURCE_URL=jdbc:postgresql://host.docker.internal:5432/pp_bd_competask \
+  -e DATASOURCE_USER=postgres \
+  -e DATASOURCE_PWD=sua_senha \
+  -e JWT_SECRET=uma-chave-secreta-com-mais-de-32-caracteres \
+  -e CLOUDINARY_CLOUD_NAME=... \
+  -e CLOUDINARY_API_KEY=... \
+  -e CLOUDINARY_API_SECRET=... \
+  competask-backend
+```
 
-### Backend
+### 4. Frontend
 
-- `pp_competask_backend/pp_competask/src/main/java/br/cefetmg/pp_competask/controller/ComunidadeController.java`
-- `pp_competask_backend/pp_competask/src/main/java/br/cefetmg/pp_competask/service/ComunidadeService.java`
-- `pp_competask_backend/pp_competask/src/main/java/br/cefetmg/pp_competask/service/TarefaService.java`
-- `pp_competask_backend/pp_competask/src/main/java/br/cefetmg/pp_competask/service/CheckinService.java`
-- `pp_competask_backend/pp_competask/src/main/java/br/cefetmg/pp_competask/service/MensagemService.java`
-- `pp_competask_backend/pp_competask/src/main/java/br/cefetmg/pp_competask/service/NotificacaoService.java`
-- `pp_competask_backend/pp_competask/src/main/java/br/cefetmg/pp_competask/model/MembroComunidade.java`
-- Repositórios de comunidade, membros, check-ins, mensagens, tarefas e notificações.
+```bash
+cd pp_competask_frontend
+npm install
+ionic serve        # ou: npm start
+```
 
-### Frontend
+> ⚠️ **URL da API:** os serviços do frontend (`src/app/services/*.service.ts`) apontam por padrão para `https://competask.onrender.com`. Para usar o backend local, altere a constante `API_URL` de cada serviço para `http://localhost:8080/api/v1/...` e a constante `WS_URL` em `chat.service.ts` para `ws://localhost:8080/ws-chat/websocket`.
 
-- `pp_competask_frontend/src/app/pages/comunidade-detalhe/comunidade-detalhe.page.ts`
-- `pp_competask_frontend/src/app/pages/comunidade-detalhe/comunidade-detalhe.page.html`
-- `pp_competask_frontend/src/app/pages/comunidade-detalhe/comunidade-detalhe.page.scss`
-- `pp_competask_frontend/src/app/services/comunidades.service.ts`
-- `pp_competask_frontend/src/app/models/comunidade.model.ts`
+## 🔑 Variáveis de Ambiente
 
-## Validação realizada
+Configuradas no backend (veja `src/main/resources/application.yaml`):
 
-- `mvnw clean compile` do backend: concluído com sucesso.
-- `npm run build` do frontend: concluído com sucesso.
-- `mvnw test` não concluiu porque o teste de contexto depende de PostgreSQL em `localhost:5432`, indisponível no ambiente de validação.
-- A build do frontend apresenta avisos de limite de tamanho CSS em páginas, incluindo a tela de detalhe da comunidade; a build, porém, termina com sucesso.
+| Variável | Descrição | Padrão |
+| --- | --- | --- |
+| `DATASOURCE_URL` | URL JDBC do banco | `jdbc:postgresql://localhost:5432/pp_bd_competask` |
+| `DATASOURCE_USER` | Usuário do banco | `postgres` |
+| `DATASOURCE_PWD` | Senha do banco | _(vazio)_ |
+| `DATASOURCE_DRIVER` | Driver JDBC | `org.postgresql.Driver` |
+| `JWT_SECRET` | Chave de assinatura dos tokens (mais de 32 caracteres) | chave de desenvolvimento |
+| `JWT_EXPIRATION` | Validade do token de acesso, em ms | `3600000` (1 hora) |
+| `CLOUDINARY_CLOUD_NAME` | Nome da conta Cloudinary | **obrigatória** |
+| `CLOUDINARY_API_KEY` | Chave da API Cloudinary | **obrigatória** |
+| `CLOUDINARY_API_SECRET` | Segredo da API Cloudinary | **obrigatória** |
+| `GOOGLE_APPLICATION_CREDENTIALS` | Caminho do JSON da conta de serviço do Firebase (push) | necessária para o push |
+| `TZ` | Fuso horário do servidor, usado no processamento dos lembretes (ex.: `America/Sao_Paulo`) | fuso do servidor |
+
+> 🔒 **Nunca versione** a chave da conta de serviço do Firebase, o `.env` ou qualquer segredo.
+
+## 📱 Gerando o App Android
+
+1. Cadastre o pacote Android `io.ionic.starter` em um projeto Firebase e salve o `google-services.json` em `pp_competask_frontend/android/app/`.
+2. Configure `GOOGLE_APPLICATION_CREDENTIALS` no backend com o caminho da chave privada da conta de serviço.
+3. Gere o build e sincronize com o Capacitor:
+
+```bash
+cd pp_competask_frontend
+npm run build
+npx cap sync android
+npx cap open android      # abre o Android Studio para gerar o APK
+```
+
+4. No aparelho, faça login e permita as notificações para registrar o dispositivo.
+
+Observações sobre os lembretes: o agendamento local funciona offline, mas mudanças feitas em outro aparelho só aparecem após o app ser aberto e sincronizado. O Android pode atrasar notificações conforme as configurações de bateria e alarmes.
+
+## 🧪 Testes
+
+```bash
+# Backend
+cd pp_competask_backend/pp_competask
+./mvnw test        # o teste de contexto exige o PostgreSQL em execução
+
+# Frontend
+cd pp_competask_frontend
+npm test
+```
+
+## 🎓 Contexto Acadêmico
+
+O CompeTask foi desenvolvido como projeto prático no **CEFET-MG**, integrando conhecimentos de:
+
+- Programação Orientada a Objetos
+- Desenvolvimento Web e Mobile
+- Banco de Dados
+- Arquitetura de Software e APIs REST
+- Integração entre Frontend e Backend
+- Boas práticas de engenharia de software
+
+## 👨‍💻 Autores
+
+_[Nome do integrante 1]_ · _[Nome do integrante 2]_
+Técnico em Desenvolvimento de Sistemas — CEFET-MG
+_[Campus]_
