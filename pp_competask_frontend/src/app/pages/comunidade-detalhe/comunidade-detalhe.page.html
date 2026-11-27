@@ -128,7 +128,13 @@
         </div>
 
         <form class="chat-form" (ngSubmit)="enviarMensagem()">
-          <input type="text" name="mensagemChat" [(ngModel)]="mensagemChat" placeholder="Mensagem..." />
+          <div class="typing-indicator" *ngIf="nomesDigitando.length > 0" aria-live="polite">
+            <span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span *ngIf="nomesDigitando.length === 1">{{ nomesDigitando[0] }} está digitando</span>
+            <span *ngIf="nomesDigitando.length > 1">{{ nomesDigitando.join(', ') }} estão digitando</span>
+          </div>
+          <input type="text" name="mensagemChat" [ngModel]="mensagemChat"
+            (ngModelChange)="atualizarMensagemChat($event)" (blur)="pararDigitacao()" placeholder="Mensagem..." />
           <button type="submit" aria-label="Enviar mensagem">
             <ion-icon name="paper-plane-outline"></ion-icon>
           </button>

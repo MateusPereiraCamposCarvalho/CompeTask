@@ -42,3 +42,9 @@ export interface MensagemModel {
   dataHoraEnvio: string;
   autorSaiu?: boolean;
 }
+
+export interface DigitandoModel {
+  usuarioId: number;
+  nomeUsuario: string;
+  digitando: boolean;
+}

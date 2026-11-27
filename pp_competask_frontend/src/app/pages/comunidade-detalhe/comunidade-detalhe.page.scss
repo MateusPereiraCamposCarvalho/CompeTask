@@ -16,11 +16,17 @@
 }
 
 .community-detail-header {
+  position: sticky;
+  top: 0;
+  z-index: 11;
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 12px;
   min-height: 56px;
+  margin: 0 -16px;
+  padding: 0 16px;
+  background: var(--cp-surface, #ffffff);
 }
 
 .back-button,
@@ -384,6 +390,40 @@
   gap: 8px;
   padding: 10px 12px;
   background: var(--cp-surface, #ffffff);
+}
+
+.typing-indicator {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 12px 12px 0 0;
+  background: var(--cp-surface, #ffffff);
+  color: var(--cp-muted, #74758a);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.typing-dots { display: inline-flex; gap: 3px; flex-shrink: 0; }
+.typing-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--cp-primary, #52008c);
+  animation: typing-bounce 1s infinite ease-in-out;
+}
+.typing-dots i:nth-child(2) { animation-delay: 0.15s; }
+.typing-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes typing-bounce {
+  0%, 60%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .typing-dots i { animation: none; }
 }
 
 .chat-form input {

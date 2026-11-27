@@ -15,7 +15,8 @@ export class UsuarioService {
   // private readonly API_URL = 'http://localhost:8080/api/v1/usuarios';
 
   
-  private readonly API_URL = 'https://competask.onrender.com/api/v1/usuarios';
+  // private readonly API_URL = 'https://competask.onrender.com/api/v1/usuarios';
+  private readonly API_URL = 'https://studious-lamp-qv964qgqg996h9wrv-8080.app.github.dev/api/v1/usuarios';
 
 
   constructor(private http: HttpClient, private readonly lembreteEventos: LembreteEventosService,

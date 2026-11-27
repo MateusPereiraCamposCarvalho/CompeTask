@@ -48,16 +48,22 @@
 
     <div class="record-preview">{{ registroPendente }}</div>
 
-    <label class="field-label" for="tarefa-select">Tarefa</label>
-    <label class="input-shell" for="tarefa-select">
-      <select id="tarefa-select" [(ngModel)]="tarefaSelecionadaId">
-        <option *ngFor="let tarefa of tarefas" [value]="tarefa.id">
-          {{ tarefa.titulo }}
-        </option>
-      </select>
-    </label>
+    <label class="field-label" for="busca-tarefa">Buscar tarefa</label>
+    <div class="input-shell">
+      <input id="busca-tarefa" type="search" placeholder="Buscar pelo nome da tarefa"
+        [ngModel]="buscaTarefa" (ngModelChange)="atualizarBuscaTarefa($event)" />
+    </div>
+
+    <fieldset class="task-list" *ngIf="tarefasFiltradas.length > 0">
+      <legend>Selecione uma tarefa</legend>
+      <label class="task-option" *ngFor="let tarefa of tarefasFiltradas">
+        <input type="radio" name="tarefa" [value]="'' + tarefa.id" [(ngModel)]="tarefaSelecionadaId" />
+        <span>{{ tarefa.titulo }}</span>
+      </label>
+    </fieldset>
 
     <p class="modal-message" *ngIf="tarefas.length === 0">Você não tem tarefas em andamento para salvar este registro.</p>
+    <p class="modal-message" *ngIf="tarefas.length > 0 && tarefasFiltradas.length === 0">Nenhuma tarefa encontrada.</p>
     <p class="modal-message" *ngIf="mensagemModal">{{ mensagemModal }}</p>
 
     <div class="save-modal__actions">

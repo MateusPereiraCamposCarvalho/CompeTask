@@ -33,7 +33,8 @@ export type CheckinModel = {
   providedIn: 'root',
 })
 export class CheckinsService {
-  private readonly API_URL = 'https://competask.onrender.com/api/v1/checkins';
+  // private readonly API_URL = 'https://competask.onrender.com/api/v1/checkins';
+  private readonly API_URL = 'https://studious-lamp-qv964qgqg996h9wrv-8080.app.github.dev/api/v1/checkins';
 
   constructor(private readonly http: HttpClient, private readonly lembreteEventos: LembreteEventosService) { }
 

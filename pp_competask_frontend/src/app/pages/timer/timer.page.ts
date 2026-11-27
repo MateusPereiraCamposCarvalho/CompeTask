@@ -41,6 +41,7 @@ export class TimerPage implements OnDestroy {
 
   tempoDecorridoMs = 0;
   tarefaSelecionadaId = '';
+  buscaTarefa = '';
   registroPendente = '';
 
   tarefas: TarefaModel[] = [];
@@ -53,6 +54,7 @@ export class TimerPage implements OnDestroy {
   ];
 
   private intervaloCronometroId: number | null = null;
+  private timeoutMensagemSucessoId: number | null = null;
   private inicioExecucaoMs = 0;
 
   constructor(
@@ -73,11 +75,13 @@ export class TimerPage implements OnDestroy {
   }
 
   ionViewWillEnter(): void {
+    this.limparMensagemSucesso();
     this.carregarTarefasUsuario();
   }
 
   ngOnDestroy(): void {
     this.pararIntervalo();
+    this.limparMensagemSucesso();
   }
 
   get tempoExibidoCronometro(): string {
@@ -91,6 +95,18 @@ export class TimerPage implements OnDestroy {
 
   get mostrarAcoesPausa(): boolean {
     return !this.rodando && this.tempoDecorridoMs > 0;
+  }
+
+  get tarefasFiltradas(): TarefaModel[] {
+    const termo = this.buscaTarefa.trim().toLowerCase();
+    return this.tarefas.filter((tarefa) => tarefa.titulo.toLowerCase().includes(termo));
+  }
+
+  atualizarBuscaTarefa(busca: string): void {
+    this.buscaTarefa = busca;
+    if (!this.tarefasFiltradas.some((tarefa) => String(tarefa.id) === this.tarefaSelecionadaId)) {
+      this.tarefaSelecionadaId = '';
+    }
   }
 
   iniciarCronometro(): void {
@@ -127,6 +143,7 @@ export class TimerPage implements OnDestroy {
     this.pausarCronometro();
     this.registroPendente = this.gerarRegistro();
     this.mensagemModal = '';
+    this.buscaTarefa = '';
     this.tarefaSelecionadaId = this.tarefas.length > 0 ? String(this.tarefas[0].id) : '';
     this.modalSalvarAberto = true;
   }
@@ -167,7 +184,7 @@ export class TimerPage implements OnDestroy {
 
     this.tarefasService.atualizarTempoExecucao(String(tarefaSelecionada.id), novoHistorico).subscribe({
       next: () => {
-        this.mensagemAcao = `Registro salvo em ${tarefaSelecionada.titulo}.`;
+        this.exibirMensagemSucesso(`Registro salvo em ${tarefaSelecionada.titulo}.`);
         this.fecharModalSalvar();
         this.resetarCronometro();
         this.carregarTarefasUsuario();
@@ -216,6 +233,25 @@ export class TimerPage implements OnDestroy {
     if (this.intervaloCronometroId !== null) {
       window.clearInterval(this.intervaloCronometroId);
       this.intervaloCronometroId = null;
+    }
+  }
+
+  private exibirMensagemSucesso(mensagem: string): void {
+    this.limparMensagemSucesso();
+    this.mensagemAcao = mensagem;
+    this.timeoutMensagemSucessoId = window.setTimeout(() => {
+      if (this.mensagemAcao === mensagem) {
+        this.mensagemAcao = '';
+      }
+      this.timeoutMensagemSucessoId = null;
+    }, 4000);
+  }
+
+  private limparMensagemSucesso(): void {
+    if (this.timeoutMensagemSucessoId !== null) {
+      window.clearTimeout(this.timeoutMensagemSucessoId);
+      this.timeoutMensagemSucessoId = null;
+      this.mensagemAcao = '';
     }
   }
 

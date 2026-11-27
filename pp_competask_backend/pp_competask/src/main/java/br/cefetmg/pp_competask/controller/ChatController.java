@@ -11,6 +11,8 @@ import org.springframework.stereotype.Controller;
 
 import br.cefetmg.pp_competask.dto.MensagemRequestDTO;
 import br.cefetmg.pp_competask.dto.MensagemResponseDTO;
+import br.cefetmg.pp_competask.dto.DigitandoRequestDTO;
+import br.cefetmg.pp_competask.dto.DigitandoResponseDTO;
 import br.cefetmg.pp_competask.security.UsuarioLogado;
 import br.cefetmg.pp_competask.service.MensagemService;
 
@@ -28,5 +30,12 @@ public class ChatController {
 		mensagemRequestDTO.setUsuarioId(UsuarioLogado.getId(principal));
 		mensagemRequestDTO.setComunidadeId(id);
 		return mensagemService.enviar(mensagemRequestDTO);
+	}
+
+	@MessageMapping("/comunidade/{id}/digitando")
+	@SendTo("/topico/comunidade/{id}/digitando")
+	public DigitandoResponseDTO digitando(@DestinationVariable Long id, @Payload DigitandoRequestDTO requisicao,
+			Principal principal) {
+		return mensagemService.informarDigitacao(id, UsuarioLogado.getId(principal), requisicao.digitando());
 	}
 }

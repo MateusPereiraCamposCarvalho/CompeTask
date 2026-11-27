@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, OnDestroy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -27,7 +27,7 @@ import { TarefasService } from '../../services/tarefas.service';
 import { UsuarioService } from '../../services/usuario.service';
 import { CheckinModel, CheckinsService } from '../../services/checkins.service';
 import { ChatService } from '../../services/chat.service';
-import { MensagemModel, MembroComunidadeModel, RankingModel } from '../../models/comunidade.model';
+import { DigitandoModel, MensagemModel, MembroComunidadeModel, RankingModel } from '../../models/comunidade.model';
 
 type AbaComunidade = 'tarefas' | 'chat' | 'checkins' | 'ranking' | 'membros';
 type PeriodoRanking = 'semanal' | 'mensal' | 'anual';
@@ -46,7 +46,7 @@ const PERIODOS_BACKEND: Record<PeriodoRanking, PeriodoRankingBackend> = {
   standalone: true,
   imports: [CommonModule, FormsModule, IonContent, IonIcon],
 })
-export class ComunidadeDetalhePage {
+export class ComunidadeDetalhePage implements OnDestroy {
   abaAtual: AbaComunidade = 'tarefas';
   rankingAtual: PeriodoRanking = 'semanal';
   novoCheckinAberto = false;
@@ -80,6 +80,10 @@ export class ComunidadeDetalhePage {
   rankingCarregando = false;
   private chatConectado = false;
   private readonly nomesUsuarios = new Map<number, string>();
+  private readonly usuariosDigitando = new Map<number, { nome: string; timeoutId: number }>();
+  private timeoutDigitacaoId: number | null = null;
+  private digitacaoEnviada = false;
+  private ultimoEnvioDigitacao = 0;
 
   readonly opcoesOrdenacao: Array<{ chave: OrdenacaoComunidade; label: string }> = [
     { chave: 'status', label: 'Status' },
@@ -115,8 +119,15 @@ export class ComunidadeDetalhePage {
   }
 
   ionViewWillLeave(): void {
-    this.chatConectado = false;
-    this.chatService.desconectar();
+    this.encerrarChat();
+  }
+
+  ngOnDestroy(): void {
+    this.encerrarChat();
+  }
+
+  get nomesDigitando(): string[] {
+    return Array.from(this.usuariosDigitando.values(), (usuario) => usuario.nome);
   }
 
   get textoOrdenacao(): string {
@@ -185,6 +196,10 @@ export class ComunidadeDetalhePage {
         comunidade.membros.forEach((membro) => this.nomesUsuarios.set(membro.usuarioId, membro.nomeUsuario));
         this.carregarTarefas(Number(usuarioAtual.id));
         this.carregarCheckins();
+        if (this.abaAtual === 'chat') {
+          this.carregarMensagens();
+          this.conectarChat();
+        }
       },
       error: () => {
         this.mensagemAcao = 'Não foi possível carregar a comunidade.';
@@ -235,6 +250,9 @@ export class ComunidadeDetalhePage {
   }
 
   selecionarAba(aba: AbaComunidade): void {
+    if (this.abaAtual === 'chat' && aba !== 'chat') {
+      this.pararDigitacao();
+    }
     this.abaAtual = aba;
     if (aba === 'checkins') {
       this.carregarCheckins();
@@ -318,6 +336,37 @@ export class ComunidadeDetalhePage {
 
     this.chatService.enviar(this.comunidade.idComunidade, Number(usuarioAtual.id), texto);
     this.mensagemChat = '';
+    this.pararDigitacao();
+  }
+
+  atualizarMensagemChat(texto: string): void {
+    this.mensagemChat = texto;
+    if (!texto.trim()) {
+      this.pararDigitacao();
+      return;
+    }
+
+    const agora = Date.now();
+    if ((!this.digitacaoEnviada || agora - this.ultimoEnvioDigitacao >= 1500)
+        && this.chatService.enviarDigitacao(this.comunidade.idComunidade, true)) {
+      this.digitacaoEnviada = true;
+      this.ultimoEnvioDigitacao = agora;
+    }
+    if (this.timeoutDigitacaoId !== null) {
+      window.clearTimeout(this.timeoutDigitacaoId);
+    }
+    this.timeoutDigitacaoId = window.setTimeout(() => this.pararDigitacao(), 2000);
+  }
+
+  pararDigitacao(): void {
+    if (this.timeoutDigitacaoId !== null) {
+      window.clearTimeout(this.timeoutDigitacaoId);
+      this.timeoutDigitacaoId = null;
+    }
+    if (this.digitacaoEnviada) {
+      this.chatService.enviarDigitacao(this.comunidade.idComunidade, false);
+      this.digitacaoEnviada = false;
+    }
   }
 
   ehMinhaMensagem(mensagem: MensagemModel): boolean {
@@ -340,7 +389,7 @@ export class ComunidadeDetalhePage {
     this.saidaEmAndamento = true;
     this.comunidadesService.sair(this.comunidade.idComunidade).subscribe({
       next: () => {
-        this.chatService.desconectar();
+        this.encerrarChat();
         this.router.navigate(['/comunidades']);
       },
       error: (erro: HttpErrorResponse) => {
@@ -492,8 +541,39 @@ export class ComunidadeDetalhePage {
 
     this.chatConectado = true;
     this.chatService.conectar(this.comunidade.idComunidade, (mensagem) => {
+      this.removerDigitacao(mensagem.usuarioId);
       this.mensagens = [...this.mensagens, mensagem];
-    });
+    }, (evento) => this.receberDigitacao(evento));
+  }
+
+  private receberDigitacao(evento: DigitandoModel): void {
+    if (evento.usuarioId === this.usuarioAtualId) {
+      return;
+    }
+    this.removerDigitacao(evento.usuarioId);
+    if (evento.digitando) {
+      const timeoutId = window.setTimeout(() => this.removerDigitacao(evento.usuarioId), 5000);
+      this.usuariosDigitando.set(evento.usuarioId, { nome: evento.nomeUsuario, timeoutId });
+    }
+  }
+
+  private removerDigitacao(usuarioId: number): void {
+    const usuario = this.usuariosDigitando.get(usuarioId);
+    if (usuario) {
+      window.clearTimeout(usuario.timeoutId);
+      this.usuariosDigitando.delete(usuarioId);
+    }
+  }
+
+  private encerrarChat(): void {
+    this.pararDigitacao();
+    for (const usuarioId of this.usuariosDigitando.keys()) {
+      this.removerDigitacao(usuarioId);
+    }
+    if (this.chatConectado) {
+      this.chatConectado = false;
+      this.chatService.desconectar();
+    }
   }
 
   private formatarDataHoraLocal(data: Date): string {

@@ -1,0 +1,121 @@
+import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { DigitandoModel, MensagemModel } from '../../models/comunidade.model';
+import { ChatService } from '../../services/chat.service';
+import { CheckinsService } from '../../services/checkins.service';
+import { ComunidadesService } from '../../services/comunidades.service';
+import { TarefasService } from '../../services/tarefas.service';
+import { UsuarioService } from '../../services/usuario.service';
+import { ComunidadeDetalhePage } from './comunidade-detalhe.page';
+
+describe('Indicador de digitação do chat', () => {
+  let fixture: ComponentFixture<ComunidadeDetalhePage>;
+  let pagina: ComunidadeDetalhePage;
+  let chat: jasmine.SpyObj<ChatService>;
+  let receberDigitacao: (evento: DigitandoModel) => void;
+  let receberMensagem: (mensagem: MensagemModel) => void;
+
+  beforeEach(async () => {
+    chat = jasmine.createSpyObj<ChatService>('ChatService', ['conectar', 'enviar', 'enviarDigitacao', 'desconectar']);
+    chat.enviarDigitacao.and.returnValue(true);
+    chat.conectar.and.callFake((_id, receber, digitacao) => {
+      receberMensagem = receber;
+      receberDigitacao = digitacao;
+    });
+    TestBed.configureTestingModule({
+      imports: [ComunidadeDetalhePage],
+      providers: [
+        provideRouter([]),
+        { provide: ChatService, useValue: chat },
+        { provide: ComunidadesService, useValue: { listarMensagens: () => of([]) } },
+        { provide: TarefasService, useValue: {} },
+        { provide: CheckinsService, useValue: {} },
+        { provide: UsuarioService, useValue: { obterUsuarioSessao: () => ({ id: '1' }) } },
+      ],
+    });
+    fixture = TestBed.createComponent(ComunidadeDetalhePage);
+    pagina = fixture.componentInstance;
+    pagina.comunidade.idComunidade = 12;
+    pagina.usuarioAtualId = 1;
+    pagina.selecionarAba('chat');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  });
+
+  it('envia o estado ao digitar e o encerra quando para ou envia', fakeAsync(() => {
+    const input = fixture.nativeElement.querySelector('.chat-form input') as HTMLInputElement;
+    input.value = 'Olá';
+    input.dispatchEvent(new Event('input'));
+    expect(chat.enviarDigitacao).toHaveBeenCalledOnceWith(12, true);
+
+    tick(2000);
+    expect(chat.enviarDigitacao).toHaveBeenCalledWith(12, false);
+
+    input.value = 'Olá novamente';
+    input.dispatchEvent(new Event('input'));
+    pagina.enviarMensagem();
+    expect(chat.enviar).toHaveBeenCalledWith(12, 1, 'Olá novamente');
+    expect(chat.enviarDigitacao.calls.mostRecent().args).toEqual([12, false]);
+    fixture.destroy();
+  }));
+
+  it('exibe outras pessoas e remove indicadores ao parar, enviar ou expirar', fakeAsync(() => {
+    receberDigitacao({ usuarioId: 1, nomeUsuario: 'Eu', digitando: true });
+    receberDigitacao({ usuarioId: 2, nomeUsuario: 'Ana', digitando: true });
+    receberDigitacao({ usuarioId: 3, nomeUsuario: 'Bia', digitando: true });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.typing-indicator').textContent).toContain('Ana, Bia estão digitando');
+
+    receberDigitacao({ usuarioId: 2, nomeUsuario: 'Ana', digitando: false });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.typing-indicator').textContent).toContain('Bia está digitando');
+
+    receberMensagem({ id: 1, usuarioId: 3, nomeUsuario: 'Bia', comunidadeId: 12, conteudo: 'Oi', dataHoraEnvio: '' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.typing-indicator')).toBeNull();
+
+    receberDigitacao({ usuarioId: 2, nomeUsuario: 'Ana', digitando: true });
+    tick(5000);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.typing-indicator')).toBeNull();
+    fixture.destroy();
+  }));
+
+  it('interrompe a digitação ao mudar de aba ou sair da página', fakeAsync(() => {
+    pagina.atualizarMensagemChat('Olá');
+    pagina.selecionarAba('tarefas');
+    expect(chat.enviarDigitacao.calls.mostRecent().args).toEqual([12, false]);
+
+    pagina.selecionarAba('chat');
+    pagina.atualizarMensagemChat('Outra mensagem');
+    pagina.ionViewWillLeave();
+    expect(chat.enviarDigitacao.calls.mostRecent().args).toEqual([12, false]);
+    expect(chat.desconectar).toHaveBeenCalledTimes(1);
+    tick(5000);
+    fixture.destroy();
+  }));
+
+  it('mantém o cabeçalho visível ao rolar o conteúdo da comunidade', () => {
+    const shell = fixture.nativeElement.querySelector('.community-detail-shell') as HTMLElement;
+    const header = shell.querySelector('.community-detail-header') as HTMLElement;
+    const conteudo = shell.querySelector('.community-chat') as HTMLElement;
+    const scroll = document.createElement('div');
+    scroll.style.cssText = 'height: 200px; width: 320px; overflow-y: auto;';
+    document.body.appendChild(scroll);
+    scroll.appendChild(shell);
+    const espaco = document.createElement('div');
+    espaco.style.height = '1000px';
+    conteudo.appendChild(espaco);
+
+    const topo = header.getBoundingClientRect().top;
+    scroll.scrollTop = 300;
+    expect(scroll.scrollTop).toBeGreaterThan(0);
+    expect(header.getBoundingClientRect().top).toBeCloseTo(topo, 0);
+    expect(getComputedStyle(header).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+
+    scroll.remove();
+    fixture.destroy();
+  });
+});

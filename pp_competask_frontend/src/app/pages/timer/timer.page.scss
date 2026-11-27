@@ -38,7 +38,11 @@
 .field-label { display: block; margin-top: 16px; color: var(--cp-ink, #1b214d); font-size: 0.82rem; font-weight: 600; }
 .input-shell { display: flex; align-items: center; min-height: 46px; margin-top: 6px; border-radius: 12px; border: 1px solid var(--cp-border, #e8e4ec); background: var(--cp-surface, #fff); padding: 0 12px; }
 .input-shell:focus-within { border-color: var(--cp-primary, #52008c); box-shadow: 0 0 0 3px rgba(82, 0, 140, 0.08); }
-.input-shell select { width: 100%; border: 0; outline: none; background: transparent; color: var(--cp-ink, #1b214d); font: inherit; font-size: 0.86rem; }
+.input-shell input { width: 100%; border: 0; outline: none; background: transparent; color: var(--cp-ink, #1b214d); font: inherit; font-size: 0.86rem; }
+.task-list { min-width: 0; max-height: 180px; overflow-y: auto; margin: 12px 0 0; padding: 4px 10px 8px; border: 1px solid var(--cp-border, #e8e4ec); border-radius: 12px; }
+.task-list legend { padding: 0 4px; color: var(--cp-ink, #1b214d); font-size: 0.82rem; font-weight: 600; }
+.task-option { display: flex; align-items: center; gap: 10px; min-height: 40px; color: var(--cp-ink, #1b214d); font-size: 0.86rem; overflow-wrap: anywhere; }
+.task-option input { flex-shrink: 0; accent-color: var(--cp-primary, #52008c); }
 .modal-message { margin: 9px 0 0; color: var(--cp-danger, #ff002d); font-size: 0.77rem; }
 .save-modal__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
 .save-modal__actions .ghost-button, .save-modal__actions .save-button { min-height: 46px; border-radius: 13px; font-size: 0.82rem; padding: 0 10px; }

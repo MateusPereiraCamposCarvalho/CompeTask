@@ -7,7 +7,8 @@ import { LembreteEventosService } from './lembrete-eventos.service';
 @Injectable({ providedIn: 'root' })
 export class SessaoService {
   private readonly http: HttpClient;
-  private readonly url = 'https://competask.onrender.com/api/v1/usuarios/sessao';
+  // private readonly url = 'https://competask.onrender.com/api/v1/usuarios/sessao';
+  private readonly url = 'https://studious-lamp-qv964qgqg996h9wrv-8080.app.github.dev/api/v1/usuarios/sessao';
   private renovacao: Observable<string> | null = null;
 
   constructor(backend: HttpBackend, private readonly eventos: LembreteEventosService,

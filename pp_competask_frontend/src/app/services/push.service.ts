@@ -18,7 +18,8 @@ export const APP_PUSH = new InjectionToken<AppPlugin>(
 
 @Injectable({ providedIn: 'root' })
 export class PushService {
-  private readonly url = 'https://competask.onrender.com/api/v1/notificacoes/dispositivos';
+  // private readonly url = 'https://competask.onrender.com/api/v1/notificacoes/dispositivos';
+  private readonly url = 'https://studious-lamp-qv964qgqg996h9wrv-8080.app.github.dev/api/v1/notificacoes/dispositivos';
   private readonly semInterceptores: HttpClient;
   private usuarioId: string | null = null;
   private tokenPush = '';

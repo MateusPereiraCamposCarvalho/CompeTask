@@ -8,7 +8,8 @@ import { NotificacaoModel } from '../models/notificacao.model';
   providedIn: 'root',
 })
 export class NotificacaoService {
-  private readonly API_URL = 'https://competask.onrender.com/api/v1/notificacoes';
+  // private readonly API_URL = 'https://competask.onrender.com/api/v1/notificacoes';
+  private readonly API_URL = 'https://studious-lamp-qv964qgqg996h9wrv-8080.app.github.dev/api/v1/notificacoes';
 
   constructor(private readonly http: HttpClient) { }
 

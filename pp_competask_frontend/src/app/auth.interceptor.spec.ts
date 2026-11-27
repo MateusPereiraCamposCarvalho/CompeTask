@@ -28,11 +28,11 @@ describe('authInterceptor', () => {
 
   it('renova o token vencido e repete a requisição protegida', () => {
     let resposta: unknown;
-    http.get('https://competask.onrender.com/api/v1/tarefas').subscribe((valor) => { resposta = valor; });
+    http.get('https://studious-lamp-qv964qgqg996h9wrv-8080.app.github.dev/api/v1/tarefas').subscribe((valor) => { resposta = valor; });
     const primeira = testes.expectOne((r) => r.url.endsWith('/tarefas'));
     expect(primeira.request.headers.get('Authorization')).toBe('Bearer antigo');
     primeira.flush(null, { status: 401, statusText: 'Unauthorized' });
-    testes.expectOne((r) => r.url.endsWith('/sessao/renovar')).flush({ token: 'novo' });
+    testes.expectOne('https://studious-lamp-qv964qgqg996h9wrv-8080.app.github.dev/api/v1/usuarios/sessao/renovar').flush({ token: 'novo' });
     const repetida = testes.expectOne((r) => r.url.endsWith('/tarefas'));
     expect(repetida.request.headers.get('Authorization')).toBe('Bearer novo');
     repetida.flush({ ok: true });
@@ -41,7 +41,7 @@ describe('authInterceptor', () => {
 
   it('preserva a sessão quando a renovação falha por falta de conexão', () => {
     let erroRecebido = false;
-    http.get('https://competask.onrender.com/api/v1/tarefas').subscribe({ error: () => { erroRecebido = true; } });
+    http.get('https://studious-lamp-qv964qgqg996h9wrv-8080.app.github.dev/api/v1/tarefas').subscribe({ error: () => { erroRecebido = true; } });
     testes.expectOne((r) => r.url.endsWith('/tarefas')).flush(null, { status: 401, statusText: 'Unauthorized' });
     testes.expectOne((r) => r.url.endsWith('/sessao/renovar')).error(new ProgressEvent('error'));
     expect(erroRecebido).toBeTrue();

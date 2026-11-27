@@ -1,5 +1,8 @@
 package br.cefetmg.pp_competask.config;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.Message;
@@ -21,16 +24,23 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 import br.cefetmg.pp_competask.security.JwtService;
 import br.cefetmg.pp_competask.security.TokenUtils;
 import br.cefetmg.pp_competask.security.UsuarioDetailsService;
+import br.cefetmg.pp_competask.security.UsuarioLogado;
+import br.cefetmg.pp_competask.repository.MembroComunidadeRepository;
 
 @Configuration
 @EnableWebSocketMessageBroker
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
+
+    private static final Pattern TOPICO_COMUNIDADE = Pattern.compile("^/topico/comunidade/(\\d+)(/digitando)?$");
 
     @Autowired
     private JwtService jwtService;
 
     @Autowired
     private UsuarioDetailsService usuarioDetailsService;
+
+    @Autowired
+    private MembroComunidadeRepository membroComunidadeRepository;
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
@@ -56,6 +66,30 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                     } catch (UsernameNotFoundException ex) {
                         throw new MessageDeliveryException("Usuário não encontrado.");
                     }
+                }
+
+                if (accessor != null && StompCommand.SUBSCRIBE.equals(accessor.getCommand())) {
+                    String destino = accessor.getDestination();
+                    Matcher topico = TOPICO_COMUNIDADE.matcher(destino == null ? "" : destino);
+                    if (!topico.matches()) {
+                        throw new MessageDeliveryException("Tópico inválido.");
+                    }
+                    Long comunidadeId;
+                    try {
+                        comunidadeId = Long.valueOf(topico.group(1));
+                    } catch (NumberFormatException ex) {
+                        throw new MessageDeliveryException(message, "Comunidade inválida.", ex);
+                    }
+                    Long usuarioId = UsuarioLogado.getId(accessor.getUser());
+                    if (!membroComunidadeRepository
+                            .existsByUsuarioIdUsuarioAndComunidadeIdComunidadeAndAtivoTrue(usuarioId, comunidadeId)) {
+                        throw new MessageDeliveryException("Usuário não pertence a esta comunidade.");
+                    }
+                }
+
+                if (accessor != null && StompCommand.SEND.equals(accessor.getCommand())
+                        && accessor.getDestination() != null && accessor.getDestination().startsWith("/topico")) {
+                    throw new MessageDeliveryException("Envio direto ao tópico não permitido.");
                 }
 
                 return message;

@@ -11,8 +11,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import br.cefetmg.pp_competask.dto.MensagemRequestDTO;
 import br.cefetmg.pp_competask.dto.MensagemResponseDTO;
+import br.cefetmg.pp_competask.dto.DigitandoResponseDTO;
 import br.cefetmg.pp_competask.model.Comunidade;
 import br.cefetmg.pp_competask.model.Mensagem;
+import br.cefetmg.pp_competask.model.MembroComunidade;
 import br.cefetmg.pp_competask.model.Usuario;
 import br.cefetmg.pp_competask.repository.ComunidadeRepository;
 import br.cefetmg.pp_competask.repository.MembroComunidadeRepository;
@@ -33,6 +35,16 @@ public class MensagemService {
 
 	@Autowired
 	private MembroComunidadeRepository membroComunidadeRepository;
+
+	@Transactional(readOnly = true)
+	public DigitandoResponseDTO informarDigitacao(Long comunidadeId, Long usuarioId, boolean digitando) {
+		MembroComunidade membro = membroComunidadeRepository
+				.findByUsuarioIdUsuarioAndComunidadeIdComunidadeAndAtivoTrue(usuarioId, comunidadeId);
+		if (membro == null) {
+			throw new IllegalArgumentException("Usuário não pertence a esta comunidade.");
+		}
+		return new DigitandoResponseDTO(usuarioId, membro.getUsuario().getNome(), digitando);
+	}
 
 	@Transactional(readOnly = true)
 	public List<MensagemResponseDTO> buscarHistoricoPorComunidadeId(Long comunidadeId) {
