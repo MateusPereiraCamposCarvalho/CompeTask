@@ -8,7 +8,6 @@ Projeto prático desenvolvido no CEFET-MG.
 - 📊 Slides de apresentação: _[adicionar link]_
 - 📄 Documentação do projeto: _[adicionar link]_
 - 🌐 API em produção: https://competask.onrender.com
-- 📚 Documentação interativa da API (Swagger): `/docs` no backend
 
 **Contatos:** _[e-mail / Instagram / GitHub dos integrantes]_
 
