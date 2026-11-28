@@ -152,11 +152,98 @@ describe('Indicador de digitação do chat', () => {
     const anterior = root.style.getPropertyValue('--safe-area-inset-top');
     root.style.setProperty('--safe-area-inset-top', '30px');
     const header = fixture.nativeElement.querySelector('.community-detail-header') as HTMLElement;
-    expect(getComputedStyle(header).top).toBe('30px');
+    expect(getComputedStyle(header).top).toBe('0px');
+    expect(getComputedStyle(header).paddingTop).toBe('38px');
     if (anterior) {
       root.style.setProperty('--safe-area-inset-top', anterior);
     } else {
       root.style.removeProperty('--safe-area-inset-top');
+    }
+    fixture.destroy();
+  });
+
+  it('mantém o conteúdo das abas abaixo do cabeçalho com área segura', () => {
+    const root = document.documentElement;
+    const anterior = root.style.getPropertyValue('--safe-area-inset-top');
+    root.style.setProperty('--safe-area-inset-top', '30px');
+    const shell = fixture.nativeElement.querySelector('.community-detail-shell') as HTMLElement;
+    const scroll = document.createElement('div');
+    scroll.style.cssText = 'height: 600px; width: 390px; overflow-y: auto;';
+    document.body.appendChild(scroll);
+    scroll.appendChild(shell);
+    for (const aba of ['chat', 'tarefas'] as const) {
+      pagina.selecionarAba(aba);
+      fixture.detectChanges();
+      const header = shell.querySelector('.community-detail-header') as HTMLElement;
+      const conteudo = shell.querySelector('.community-tab-content') as HTMLElement;
+      scroll.scrollTop = 0;
+      expect(conteudo.getBoundingClientRect().top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom);
+    }
+    if (anterior) {
+      root.style.setProperty('--safe-area-inset-top', anterior);
+    } else {
+      root.style.removeProperty('--safe-area-inset-top');
+    }
+    scroll.remove();
+    fixture.destroy();
+  });
+
+  it('mantém chat e tarefas visíveis no conteúdo rolável da comunidade', async () => {
+    const root = document.documentElement;
+    const anterior = root.style.getPropertyValue('--safe-area-inset-top');
+    root.style.setProperty('--safe-area-inset-top', '30px');
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.cssText = 'display:block; position:fixed; inset:0; width:100%; height:100%;';
+    const screen = host.querySelector('ion-content') as HTMLIonContentElement;
+    const scroll = await screen.getScrollElement();
+    const header = host.querySelector('.community-detail-header') as HTMLElement;
+    const nav = host.querySelector('.community-tabs') as HTMLElement;
+    const form = host.querySelector('.chat-form') as HTMLElement;
+
+    expect(form.getBoundingClientRect().top).toBeGreaterThan(header.getBoundingClientRect().bottom);
+    expect(form.getBoundingClientRect().bottom).toBeLessThanOrEqual(nav.getBoundingClientRect().top + 2);
+
+    pagina.selecionarAba('tarefas');
+    fixture.detectChanges();
+    const toolbar = host.querySelector('.task-toolbar') as HTMLElement;
+    const tasks = host.querySelector('.community-tasks') as HTMLElement;
+    const espaco = document.createElement('div');
+    espaco.style.height = '1500px';
+    tasks.appendChild(espaco);
+    expect(toolbar.getBoundingClientRect().top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom);
+    scroll.scrollTop = 300;
+    expect(scroll.scrollTop).toBeGreaterThan(0);
+    expect(header.getBoundingClientRect().top).toBeCloseTo(screen.getBoundingClientRect().top, 0);
+
+    if (anterior) {
+      root.style.setProperty('--safe-area-inset-top', anterior);
+    } else {
+      root.style.removeProperty('--safe-area-inset-top');
+    }
+    fixture.destroy();
+  });
+
+  it('mantém os campos claros e deixa legível o check-in publicado', () => {
+    pagina.abaAtual = 'checkins';
+    pagina.checkins = [{
+      id: 1, usuarioId: 2, comunidadeId: 12, tarefaId: 3,
+      descricao: 'Título: Exercício\nDescrição do exercício', foto: '', dataHoraEnvio: '2026-01-01T10:00:00',
+    }];
+    pagina.novoCheckinAberto = true;
+    fixture.detectChanges();
+    const card = fixture.nativeElement.querySelector('.checkin-body') as HTMLElement;
+    const titulo = card.querySelector('h2') as HTMLElement;
+    const descricao = card.querySelector('.checkin-description') as HTMLElement;
+    const campo = fixture.nativeElement.querySelector('input[name="checkinTitulo"]') as HTMLInputElement;
+    const textarea = fixture.nativeElement.querySelector('textarea[name="checkinDescricao"]') as HTMLTextAreaElement;
+    expect(titulo.textContent).toContain('Exercício');
+    expect(descricao.textContent).toContain('Descrição do exercício');
+    expect(getComputedStyle(campo).backgroundColor).toBe('rgb(244, 246, 251)');
+    expect(getComputedStyle(textarea).backgroundColor).toBe('rgb(244, 246, 251)');
+    if (window.matchMedia('(max-width: 520px)').matches) {
+      expect(getComputedStyle(card).backgroundColor).toBe('rgb(48, 36, 61)');
+      expect(getComputedStyle(titulo).color).toBe('rgb(255, 255, 255)');
+      expect(getComputedStyle(descricao).color).toBe('rgb(255, 255, 255)');
     }
     fixture.destroy();
   });

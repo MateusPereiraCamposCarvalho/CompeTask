@@ -22,6 +22,7 @@ import br.cefetmg.pp_competask.dto.TarefaRequestDTO;
 import br.cefetmg.pp_competask.dto.TarefaResponseDTO;
 import br.cefetmg.pp_competask.dto.TarefaTempoExecucaoPatchDTO;
 import br.cefetmg.pp_competask.security.UsuarioLogado;
+import br.cefetmg.pp_competask.service.TarefaComCheckinException;
 import br.cefetmg.pp_competask.service.TarefaService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -91,6 +92,9 @@ public class TarefaController {
             return ResponseEntity.noContent().build();
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage());
+        } catch (TarefaComCheckinException ex) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("code", "TAREFA_COM_CHECKIN", "message", ex.getMessage()));
         } catch (IllegalStateException ex) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", ex.getMessage()));
         }

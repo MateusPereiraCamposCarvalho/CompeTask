@@ -183,8 +183,11 @@ export class TarefaPage {
         this.voltar();
       },
       error: (erro: HttpErrorResponse) => {
-        this.mensagemAcao = typeof erro.error?.message === 'string'
-          ? erro.error.message
+        const tarefaComCheckin = erro.status === 409
+          && (erro.error?.code === 'TAREFA_COM_CHECKIN'
+            || erro.error?.message === 'Esta tarefa não pode ser excluída porque já recebeu um check-in.');
+        this.mensagemAcao = tarefaComCheckin
+          ? 'Esta tarefa não pode ser excluída porque alguém já fez check-in nela.'
           : 'Não foi possível excluir a tarefa. Tente novamente.';
       }
     });

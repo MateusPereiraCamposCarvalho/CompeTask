@@ -62,7 +62,7 @@ class ExclusaoComunidadeETarefaTest {
         when(tarefas.buscarParaAlteracao(5L)).thenReturn(Optional.of(tarefa));
         when(checkins.existsByTarefaIdTarefa(5L)).thenReturn(true);
 
-        assertThrows(IllegalStateException.class, () -> tarefaService.excluir(5L, 1L));
+        assertThrows(TarefaComCheckinException.class, () -> tarefaService.excluir(5L, 1L));
         verify(tarefas, never()).delete(any());
         verifyNoInteractions(pushes, notificacoes);
     }

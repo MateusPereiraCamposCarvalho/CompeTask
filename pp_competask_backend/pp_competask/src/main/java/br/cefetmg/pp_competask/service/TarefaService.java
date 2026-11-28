@@ -136,7 +136,7 @@ public class TarefaService {
         }
 
         if (checkinRepository.existsByTarefaIdTarefa(id)) {
-            throw new IllegalStateException("Esta tarefa não pode ser excluída porque já recebeu um check-in.");
+            throw new TarefaComCheckinException();
         }
         pushPendenteRepository.excluirPorTarefaId(id);
         notificacaoRepository.excluirPorTarefaId(id);

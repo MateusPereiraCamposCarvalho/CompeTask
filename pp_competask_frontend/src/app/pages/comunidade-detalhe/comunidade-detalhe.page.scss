@@ -4,7 +4,7 @@
 
 .community-detail-screen {
   --background: var(--cp-surface, #ffffff);
-  --padding-top: calc(8px + var(--cp-safe-top));
+  --padding-top: 0px;
   --padding-bottom: calc(150px + var(--cp-safe-bottom));
   color: var(--cp-ink, #1b214d);
 }
@@ -17,15 +17,15 @@
 
 .community-detail-header {
   position: sticky;
-  top: var(--cp-safe-top);
+  top: 0;
   z-index: 11;
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 12px;
-  min-height: 56px;
+  min-height: calc(64px + var(--cp-safe-top));
   margin: 0 -16px;
-  padding: 0 16px;
+  padding: calc(8px + var(--cp-safe-top)) 16px 0;
   background: var(--cp-surface, #ffffff);
 }
 
@@ -494,6 +494,21 @@
   line-height: 1.4;
 }
 
+@media (max-width: 520px) {
+  .checkin-body {
+    background: #30243d;
+  }
+
+  .checkin-body h2,
+  .checkin-description {
+    color: #ffffff;
+  }
+
+  .checkin-author {
+    color: #d7ccdf;
+  }
+}
+
 .ranking-tabs {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -657,24 +672,6 @@
   margin-bottom: 10px;
   padding: 0 14px;
   outline: none;
-}
-
-@media (max-width: 520px) {
-  .checkin-modal input[type='text'],
-  .checkin-modal textarea {
-    background: #30243d;
-    color: #ffffff;
-  }
-
-  .checkin-modal input[type='text']:focus,
-  .checkin-modal textarea:focus {
-    background: #30243d;
-  }
-
-  .checkin-modal input[type='text']::placeholder,
-  .checkin-modal textarea::placeholder {
-    color: #d7ccdf;
-  }
 }
 
 .checkin-modal input:focus,
