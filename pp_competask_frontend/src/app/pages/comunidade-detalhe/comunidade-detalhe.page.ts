@@ -51,6 +51,7 @@ export class ComunidadeDetalhePage implements OnDestroy {
   rankingAtual: PeriodoRanking = 'semanal';
   novoCheckinAberto = false;
   mensagemChat = '';
+  mensagemConexaoChat = '';
   checkinTitulo = '';
   checkinDescricao = '';
   checkinTarefaId = '';
@@ -334,7 +335,10 @@ export class ComunidadeDetalhePage implements OnDestroy {
       return;
     }
 
-    this.chatService.enviar(this.comunidade.idComunidade, Number(usuarioAtual.id), texto);
+    if (!this.chatService.enviar(this.comunidade.idComunidade, Number(usuarioAtual.id), texto)) {
+      this.mensagemConexaoChat = 'Chat desconectado. Aguarde a reconexão para enviar sua mensagem.';
+      return;
+    }
     this.mensagemChat = '';
     this.pararDigitacao();
   }
@@ -540,10 +544,22 @@ export class ComunidadeDetalhePage implements OnDestroy {
     }
 
     this.chatConectado = true;
+    this.mensagemConexaoChat = 'Conectando ao chat...';
     this.chatService.conectar(this.comunidade.idComunidade, (mensagem) => {
       this.removerDigitacao(mensagem.usuarioId);
       this.mensagens = [...this.mensagens, mensagem];
-    }, (evento) => this.receberDigitacao(evento));
+    }, (evento) => this.receberDigitacao(evento), (conectado) => {
+      this.mensagemConexaoChat = conectado ? '' : 'Chat desconectado. Tentando reconectar...';
+      if (!conectado) {
+        this.digitacaoEnviada = false;
+        for (const usuarioId of this.usuariosDigitando.keys()) {
+          this.removerDigitacao(usuarioId);
+        }
+      } else if (this.abaAtual === 'chat' && this.timeoutDigitacaoId !== null && this.mensagemChat.trim()) {
+        this.digitacaoEnviada = false;
+        this.atualizarMensagemChat(this.mensagemChat);
+      }
+    });
   }
 
   private receberDigitacao(evento: DigitandoModel): void {
@@ -574,6 +590,7 @@ export class ComunidadeDetalhePage implements OnDestroy {
       this.chatConectado = false;
       this.chatService.desconectar();
     }
+    this.mensagemConexaoChat = '';
   }
 
   private formatarDataHoraLocal(data: Date): string {

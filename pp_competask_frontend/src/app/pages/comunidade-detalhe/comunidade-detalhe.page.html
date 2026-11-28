@@ -115,6 +115,7 @@
       </div>
 
       <div *ngSwitchCase="'chat'" class="community-chat">
+        <p class="action-message" *ngIf="mensagemConexaoChat" role="status">{{ mensagemConexaoChat }}</p>
         <p class="empty-state" *ngIf="mensagens.length === 0">Nenhuma mensagem por enquanto.</p>
 
         <div class="chat-messages" *ngIf="mensagens.length > 0">

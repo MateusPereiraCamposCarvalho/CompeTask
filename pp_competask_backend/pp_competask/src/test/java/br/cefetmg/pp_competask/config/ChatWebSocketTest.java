@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import java.lang.reflect.Type;
-import java.util.Map;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -19,11 +19,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.messaging.converter.MappingJackson2MessageConverter;
+import org.springframework.messaging.converter.ByteArrayMessageConverter;
+import org.springframework.messaging.converter.CompositeMessageConverter;
 import org.springframework.messaging.simp.stomp.StompFrameHandler;
 import org.springframework.messaging.simp.stomp.StompHeaders;
 import org.springframework.messaging.simp.stomp.StompSession;
 import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.util.MimeType;
 import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.messaging.WebSocketStompClient;
@@ -64,7 +67,10 @@ class ChatWebSocketTest {
         when(mensagens.informarDigitacao(12L, 1L, true)).thenReturn(new DigitandoResponseDTO(1L, "Ana", true));
 
         WebSocketStompClient client = new WebSocketStompClient(new StandardWebSocketClient());
-        client.setMessageConverter(new MappingJackson2MessageConverter());
+        client.setMessageConverter(new CompositeMessageConverter(
+                java.util.List.of(new ByteArrayMessageConverter() {
+                    @Override protected MimeType getDefaultContentType(Object payload) { return null; }
+                }, new MappingJackson2MessageConverter())));
         StompSession emissor = null;
         StompSession receptor = null;
         try {
@@ -81,7 +87,9 @@ class ChatWebSocketTest {
             });
 
             for (int tentativa = 0; tentativa < 8 && recebido.getCount() > 0; tentativa++) {
-                emissor.send("/app/comunidade/12/digitando", Map.of("digitando", true));
+                StompHeaders envio = new StompHeaders();
+                envio.setDestination("/app/comunidade/12/digitando");
+                emissor.send(envio, "{\"digitando\":true}".getBytes(StandardCharsets.UTF_8));
                 recebido.await(250, TimeUnit.MILLISECONDS);
             }
 

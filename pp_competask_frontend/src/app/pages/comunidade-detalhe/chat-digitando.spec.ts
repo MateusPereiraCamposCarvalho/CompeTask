@@ -15,13 +15,16 @@ describe('Indicador de digitação do chat', () => {
   let chat: jasmine.SpyObj<ChatService>;
   let receberDigitacao: (evento: DigitandoModel) => void;
   let receberMensagem: (mensagem: MensagemModel) => void;
+  let mudarConexao: (conectado: boolean) => void;
 
   beforeEach(async () => {
     chat = jasmine.createSpyObj<ChatService>('ChatService', ['conectar', 'enviar', 'enviarDigitacao', 'desconectar']);
     chat.enviarDigitacao.and.returnValue(true);
-    chat.conectar.and.callFake((_id, receber, digitacao) => {
+    chat.enviar.and.returnValue(true);
+    chat.conectar.and.callFake((_id, receber, digitacao, conexao) => {
       receberMensagem = receber;
       receberDigitacao = digitacao;
+      mudarConexao = conexao;
     });
     TestBed.configureTestingModule({
       imports: [ComunidadeDetalhePage],
@@ -96,6 +99,31 @@ describe('Indicador de digitação do chat', () => {
     tick(5000);
     fixture.destroy();
   }));
+
+  it('envia a digitação após conectar se o usuário começou a digitar antes da conexão', fakeAsync(() => {
+    chat.enviarDigitacao.and.returnValue(false);
+    pagina.atualizarMensagemChat('Olá');
+    chat.enviarDigitacao.and.returnValue(true);
+    mudarConexao(true);
+    expect(chat.enviarDigitacao.calls.mostRecent().args).toEqual([12, true]);
+    tick(2000);
+    expect(chat.enviarDigitacao.calls.mostRecent().args).toEqual([12, false]);
+    fixture.destroy();
+  }));
+
+  it('informa falha de conexão e preserva a mensagem não enviada', () => {
+    chat.enviar.and.returnValue(false);
+    pagina.mensagemChat = 'Olá';
+    mudarConexao(false);
+    pagina.enviarMensagem();
+    fixture.detectChanges();
+    expect(pagina.mensagemChat).toBe('Olá');
+    expect(fixture.nativeElement.textContent).toContain('Chat desconectado');
+    mudarConexao(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('Chat desconectado');
+    fixture.destroy();
+  });
 
   it('mantém o cabeçalho visível ao rolar o conteúdo da comunidade', () => {
     const shell = fixture.nativeElement.querySelector('.community-detail-shell') as HTMLElement;

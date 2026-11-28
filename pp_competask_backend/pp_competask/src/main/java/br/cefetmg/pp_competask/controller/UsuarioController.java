@@ -1,6 +1,7 @@
 package br.cefetmg.pp_competask.controller;
 
 import java.io.IOException;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -84,12 +85,12 @@ public class UsuarioController {
 
     @PostMapping("")
     @Operation(summary = "Criar usuário")
-    public ResponseEntity<UsuarioResponseDTO> inserir(@RequestBody @Valid UsuarioRequestDTO usuarioRequestDTO){
+    public ResponseEntity<?> inserir(@RequestBody @Valid UsuarioRequestDTO usuarioRequestDTO){
          try {
             UsuarioResponseDTO usuarioResponseDTO = usuarioService.inserir(usuarioRequestDTO);
             return ResponseEntity.status(HttpStatus.CREATED).body(usuarioResponseDTO);
         } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage());
+            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
         }
     }
 

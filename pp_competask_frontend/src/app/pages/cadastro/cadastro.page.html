@@ -28,21 +28,42 @@
     <form class="auth-form" [formGroup]="cadastroForm" (ngSubmit)="cadastrar()">
       <label class="input-shell" [class.input-shell--invalid]="cadastroForm.controls['nome'].touched && cadastroForm.controls['nome'].invalid">
         <ion-icon name="person-outline"></ion-icon>
-        <input type="text" formControlName="nome" placeholder="Nome" autocomplete="name" />
+        <input type="text" formControlName="nome" placeholder="Nome" autocomplete="name"
+          [attr.aria-invalid]="cadastroForm.controls['nome'].touched && cadastroForm.controls['nome'].invalid"
+          [attr.aria-describedby]="cadastroForm.controls['nome'].touched && cadastroForm.controls['nome'].invalid ? 'nome-erro' : null"
+          (input)="mensagemErro = ''" />
       </label>
+      <p *ngIf="cadastroForm.controls['nome'].touched && cadastroForm.controls['nome'].invalid" id="nome-erro" class="form-error" role="alert">
+        Informe seu nome para criar a conta.
+      </p>
 
       <label class="input-shell" [class.input-shell--invalid]="cadastroForm.controls['email'].touched && cadastroForm.controls['email'].invalid">
         <ion-icon name="mail-outline"></ion-icon>
-        <input type="email" formControlName="email" placeholder="E-mail" autocomplete="email" />
+        <input type="email" formControlName="email" placeholder="E-mail" autocomplete="email"
+          [attr.aria-invalid]="cadastroForm.controls['email'].touched && cadastroForm.controls['email'].invalid"
+          [attr.aria-describedby]="cadastroForm.controls['email'].touched && cadastroForm.controls['email'].invalid ? 'email-erro' : null"
+          (input)="mensagemErro = ''" />
       </label>
+      <p *ngIf="cadastroForm.controls['email'].touched && cadastroForm.controls['email'].invalid" id="email-erro" class="form-error" role="alert">
+        {{ cadastroForm.controls['email'].hasError('emailEmUso') ? 'Este e-mail já está cadastrado.' :
+          cadastroForm.controls['email'].hasError('required') ? 'Informe seu e-mail para criar a conta.' : 'Confira se o e-mail está correto.' }}
+      </p>
 
       <label class="input-shell" [class.input-shell--invalid]="cadastroForm.controls['senha'].touched && cadastroForm.controls['senha'].invalid">
         <ion-icon name="lock-closed-outline"></ion-icon>
-        <input [type]="senhaVisivel ? 'text' : 'password'" formControlName="senha" placeholder="Senha" autocomplete="new-password" />
+        <input [type]="senhaVisivel ? 'text' : 'password'" formControlName="senha" placeholder="Senha" autocomplete="new-password"
+          [attr.aria-invalid]="cadastroForm.controls['senha'].touched && cadastroForm.controls['senha'].invalid"
+          [attr.aria-describedby]="cadastroForm.controls['senha'].touched && cadastroForm.controls['senha'].invalid ? 'senha-erro' : null"
+          (input)="mensagemErro = ''" />
         <button type="button" class="input-action" (click)="alternarSenhaVisibilidade()" aria-label="Alternar visibilidade da senha">
           <ion-icon [name]="senhaVisivel ? 'eye-off-outline' : 'eye-outline'"></ion-icon>
         </button>
       </label>
+      <p *ngIf="cadastroForm.controls['senha'].touched && cadastroForm.controls['senha'].invalid" id="senha-erro" class="form-error" role="alert">
+        {{ cadastroForm.controls['senha'].hasError('required') ? 'Informe uma senha para criar a conta.' : 'A senha deve ter pelo menos 6 caracteres.' }}
+      </p>
+
+      <p *ngIf="mensagemErro" class="form-error" role="alert">{{ mensagemErro }}</p>
 
       <ion-button class="primary-button" type="submit" expand="block">CADASTRAR</ion-button>
     </form>

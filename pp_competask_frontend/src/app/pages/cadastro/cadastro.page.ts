@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, ElementRef, ViewChild } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Capacitor } from '@capacitor/core';
 import { Camera, CameraDirection, CameraResultType, CameraSource } from '@capacitor/camera';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -28,6 +29,7 @@ export class CadastroPage {
   private readonly MAX_BYTES = 1 * 1024 * 1024; // 1 MB
 
   senhaVisivel = false;
+  mensagemErro = '';
 
   @ViewChild('fileInput') fileInput?: ElementRef<HTMLInputElement>;
   @ViewChild('cameraInput') cameraInput?: ElementRef<HTMLInputElement>;
@@ -38,7 +40,7 @@ export class CadastroPage {
 
   constructor(private readonly formBuilder: FormBuilder, private readonly router: Router, private usuarioService: UsuarioService, private readonly toastController: ToastController, private readonly actionSheetController: ActionSheetController) {
     this.cadastroForm = this.formBuilder.group({
-      'nome': ['', Validators.compose([Validators.required])],
+      'nome': ['', Validators.compose([Validators.required, Validators.pattern(/\S/)])],
       'email': ['', Validators.compose([Validators.required, Validators.email])],
       'senha': ['', Validators.compose([Validators.required, Validators.minLength(6)])],
       'foto': ['']
@@ -153,36 +155,61 @@ export class CadastroPage {
   }
 
   cadastrar(): void {
+    this.mensagemErro = '';
     if (this.cadastroForm.invalid) {
       this.cadastroForm.markAllAsTouched();
       return;
     }
 
+    const emailEnviado = String(this.cadastroForm.value.email);
     this.usuarioService.salvar(this.cadastroForm.value).subscribe({
       next: (resultado: UsuarioModel) => {
         this.usuarioService.salvarSessao(resultado);
         this.router.navigate(['/tarefas']);
       },
-      error: (erro) => {
+      error: (erro: HttpErrorResponse) => {
         if (erro.status === 400 && erro.error?.message === 'E-mail já cadastrado.') {
-          const emailCtrl = this.cadastroForm.get('email');
-          emailCtrl?.setErrors({ emailEmUso: true });
-          emailCtrl?.markAsTouched();
-          this.exibirMensagem('Email já cadastrado.');
+          this.informarEmailEmUso(emailEnviado);
           return;
         }
 
-        this.exibirMensagem('Erro ao cadastrar usuário.');
+        if (erro.status === 400) {
+          this.usuarioService.emailEmUso(emailEnviado).subscribe({
+            next: (emUso) => {
+              if (emUso) {
+                this.informarEmailEmUso(emailEnviado);
+              } else {
+                this.mensagemErro = 'Não foi possível cadastrar. Confira seus dados e tente novamente.';
+              }
+            },
+            error: () => {
+              this.mensagemErro = 'Não foi possível verificar o e-mail. Confira sua conexão e tente novamente.';
+            },
+          });
+          return;
+        }
+
+        if (erro.status === 0) {
+          this.mensagemErro = 'Não foi possível conectar. Verifique sua internet e tente novamente.';
+        } else if (erro.status === 429) {
+          this.mensagemErro = 'Muitas tentativas de cadastro. Aguarde um pouco e tente novamente.';
+        } else if (erro.status >= 500) {
+          this.mensagemErro = 'O serviço está indisponível no momento. Tente novamente em alguns instantes.';
+        } else {
+          this.mensagemErro = 'Não foi possível cadastrar. Confira seus dados e tente novamente.';
+        }
       }
     });
+  }
 
-    // let salvo = this.usuarioService.salvar(this.cadastroForm.value);
-    // if (!salvo) {
-    //   this.cadastroForm.get('email')?.setErrors({ emailEmUso: true });
-    //   this.cadastroForm.get('email')?.markAsTouched();
-    //   return;
-    // }
-    // this.router.navigate(['/login']);
+  private informarEmailEmUso(email: string): void {
+    const controle = this.cadastroForm.get('email');
+    if (controle?.value !== email) {
+      this.mensagemErro = 'Não foi possível cadastrar. Confira seus dados e tente novamente.';
+      return;
+    }
+    controle.setErrors({ ...controle.errors, emailEmUso: true });
+    controle.markAsTouched();
   }
 
   ngOnInit() {
@@ -190,6 +217,7 @@ export class CadastroPage {
   }
 
   ionViewWillEnter() {
+    this.mensagemErro = '';
     this.cadastroForm.reset();
     this.fotoPreview = null;
     this.cadastroForm.markAsPristine(); // indica que o formulário não foi modificado desde seu estado inicial — remove o estado dirty que poderia disparar validações visuais.
