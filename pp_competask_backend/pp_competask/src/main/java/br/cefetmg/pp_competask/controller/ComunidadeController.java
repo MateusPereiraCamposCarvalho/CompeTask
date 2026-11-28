@@ -2,6 +2,7 @@ package br.cefetmg.pp_competask.controller;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -28,6 +29,7 @@ import br.cefetmg.pp_competask.dto.MensagemResponseDTO;
 import br.cefetmg.pp_competask.dto.PeriodoRanking;
 import br.cefetmg.pp_competask.dto.RankingResponseDTO;
 import br.cefetmg.pp_competask.dto.TarefaResponseDTO;
+import br.cefetmg.pp_competask.service.ComunidadeComDadosException;
 import br.cefetmg.pp_competask.security.UsuarioLogado;
 import br.cefetmg.pp_competask.service.CheckinService;
 import br.cefetmg.pp_competask.service.ComunidadeService;
@@ -124,12 +126,15 @@ public class ComunidadeController {
     // excluir comunidade
     @DeleteMapping("/{id}")
     @Operation(summary = "Excluir comunidade", description = "")
-    public ResponseEntity<ComunidadeResponseDTO> excluir(@PathVariable Long id) {
+    public ResponseEntity<?> excluir(@PathVariable Long id) {
         try {
             comunidadeService.excluir(id, UsuarioLogado.getId());
             return ResponseEntity.noContent().build();
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage());
+        } catch (ComunidadeComDadosException ex) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("code", "COMUNIDADE_COM_DADOS", "message", ex.getMessage()));
         } catch (IllegalStateException ex) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage());
         } catch (IOException ex) {

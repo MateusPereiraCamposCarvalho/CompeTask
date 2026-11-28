@@ -4,14 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
 import java.io.IOException;
-import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import br.cefetmg.pp_competask.model.Checkin;
 import br.cefetmg.pp_competask.model.Comunidade;
 import br.cefetmg.pp_competask.model.MembroComunidade;
 import br.cefetmg.pp_competask.model.Tarefa;
@@ -49,7 +47,6 @@ class ExclusaoComunidadeETarefaTest {
         ReflectionTestUtils.setField(comunidadeService, "mensagemRepository", mensagens);
         ReflectionTestUtils.setField(comunidadeService, "tarefaRepository", tarefas);
         ReflectionTestUtils.setField(comunidadeService, "notificacaoRepository", notificacoes);
-        ReflectionTestUtils.setField(comunidadeService, "pushPendenteRepository", pushes);
         ReflectionTestUtils.setField(comunidadeService, "imagemService", imagens);
     }
 
@@ -84,37 +81,42 @@ class ExclusaoComunidadeETarefaTest {
 
     @Test
     void somenteAdministradorPodeExcluirComunidade() {
-        when(comunidades.findById(7L)).thenReturn(Optional.of(new Comunidade()));
+        when(comunidades.buscarParaAlteracao(7L)).thenReturn(Optional.of(new Comunidade()));
         assertThrows(IllegalStateException.class, () -> comunidadeService.excluir(7L, 2L));
         verifyNoInteractions(checkins, imagens, tarefas, mensagens, pushes, notificacoes);
         verify(comunidades, never()).delete(any());
     }
 
     @Test
-    void excluiDadosVinculadosAntesDaComunidade() throws IOException {
+    void impedeExcluirComunidadeComTarefaOuCheckinSemApagarDados() {
+        Comunidade comunidade = new Comunidade();
+        MembroComunidade admin = new MembroComunidade();
+        admin.setAdm(true);
+        when(comunidades.buscarParaAlteracao(7L)).thenReturn(Optional.of(comunidade));
+        when(membros.findByUsuarioIdUsuarioAndComunidadeIdComunidadeAndAtivoTrue(1L, 7L)).thenReturn(admin);
+        when(tarefas.existsByComunidadeIdComunidade(7L)).thenReturn(true, false);
+        when(checkins.existsByComunidadeIdComunidade(7L)).thenReturn(true);
+
+        assertThrows(ComunidadeComDadosException.class, () -> comunidadeService.excluir(7L, 1L));
+        assertThrows(ComunidadeComDadosException.class, () -> comunidadeService.excluir(7L, 1L));
+        verifyNoInteractions(imagens, mensagens, pushes, notificacoes);
+        verify(comunidades, never()).delete(any());
+    }
+
+    @Test
+    void excluiComunidadeVaziaESeusDadosRestantes() throws IOException {
         Comunidade comunidade = new Comunidade();
         comunidade.setFotoPublicId("foto-comunidade");
         MembroComunidade admin = new MembroComunidade();
         admin.setAdm(true);
-        Checkin checkin = new Checkin();
-        checkin.setFotoPublicId("foto-checkin");
-        when(comunidades.findById(7L)).thenReturn(Optional.of(comunidade));
+        when(comunidades.buscarParaAlteracao(7L)).thenReturn(Optional.of(comunidade));
         when(membros.findByUsuarioIdUsuarioAndComunidadeIdComunidadeAndAtivoTrue(1L, 7L)).thenReturn(admin);
-        when(checkins.findAllByComunidadeIdComunidade(7L)).thenReturn(List.of(checkin));
 
         comunidadeService.excluir(7L, 1L);
 
-        verify(imagens).excluir("foto-checkin");
         verify(imagens).excluir("foto-comunidade");
-        var ordem = inOrder(pushes, notificacoes, checkins, mensagens, tarefas, comunidades);
-        ordem.verify(pushes).excluirPorComunidadeId(7L);
-        ordem.verify(notificacoes).excluirPorComunidadeId(7L);
-        ordem.verify(checkins).deleteAll(List.of(checkin));
-        ordem.verify(checkins).flush();
+        var ordem = inOrder(mensagens, comunidades);
         ordem.verify(mensagens).excluirPorComunidadeId(7L);
-        ordem.verify(tarefas).findAllByComunidadeIdComunidade(7L);
-        ordem.verify(tarefas).deleteAll(List.of());
-        ordem.verify(tarefas).flush();
         ordem.verify(comunidades).delete(comunidade);
     }
 }

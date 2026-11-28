@@ -25,6 +25,8 @@ public interface TarefaRepository extends JpaRepository<Tarefa, Long> {
 
     List<Tarefa> findAllByComunidadeIdComunidade(Long id);
 
+    boolean existsByComunidadeIdComunidade(Long id);
+
     @Query("SELECT t FROM Tarefa t WHERE t.lembreteData IS NOT NULL AND t.lembreteHora IS NOT NULL "
             + "AND (t.lembreteNotificada IS NULL OR t.lembreteNotificada = false) AND t.concluida = false")
     List<Tarefa> findLembretesPendentes();

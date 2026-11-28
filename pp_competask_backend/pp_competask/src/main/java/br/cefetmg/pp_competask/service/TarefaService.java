@@ -185,7 +185,7 @@ public class TarefaService {
         Usuario usuario = usuarioRepository.findById(dto.getUsuarioId())
                 .orElseThrow(() -> new IllegalArgumentException("Usuário não encontrado. Faça login novamente."));
 
-        Comunidade comunidade = comunidadeRepository.findById(dto.getComunidadeId())
+        Comunidade comunidade = comunidadeRepository.buscarParaAlteracao(dto.getComunidadeId())
                 .orElseThrow(() -> new IllegalArgumentException("Comunidade não encontrada"));
 
         MembroComunidade membroComunidade = membroComunidadeRepository

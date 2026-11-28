@@ -59,19 +59,35 @@ class ExclusaoPersistenciaTest {
     }
 
     @Test
-    void removeSomenteOsDadosDaComunidadeExcluida() throws Exception {
+    void impedeExcluirComunidadeComTarefaOuCheckin() {
+        Usuario usuario = usuario();
+        Comunidade comunidade = comunidade(usuario, "Com tarefa");
+        Tarefa tarefa = tarefa(usuario, comunidade);
+        Comunidade comCheckin = comunidade(usuario, "Com check-in");
+        Checkin checkin = checkin(usuario, comCheckin, tarefa);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThrows(ComunidadeComDadosException.class,
+                () -> comunidadeService.excluir(comunidade.getIdComunidade(), usuario.getIdUsuario()));
+        assertThrows(ComunidadeComDadosException.class,
+                () -> comunidadeService.excluir(comCheckin.getIdComunidade(), usuario.getIdUsuario()));
+        assertTrue(comunidades.existsById(comunidade.getIdComunidade()));
+        assertTrue(comunidades.existsById(comCheckin.getIdComunidade()));
+        assertTrue(tarefas.existsById(tarefa.getIdTarefa()));
+        assertTrue(checkins.existsById(checkin.getIdCheckin()));
+    }
+
+    @Test
+    void excluiComunidadeVaziaSemAfetarOutraComunidade() throws Exception {
         Usuario usuario = usuario();
         Comunidade excluida = comunidade(usuario, "Excluir");
         Comunidade preservada = comunidade(usuario, "Preservar");
-        Tarefa tarefaExcluida = tarefa(usuario, excluida);
         Tarefa tarefaPreservada = tarefa(usuario, preservada);
-        Checkin checkinExcluido = checkin(usuario, excluida, tarefaExcluida);
         Checkin checkinPreservado = checkin(usuario, preservada, tarefaPreservada);
         Mensagem mensagemExcluida = mensagem(usuario, excluida);
         Mensagem mensagemPreservada = mensagem(usuario, preservada);
-        Notificacao notificacaoExcluida = notificacao(usuario, tarefaExcluida);
         Notificacao notificacaoPreservada = notificacao(usuario, tarefaPreservada);
-        PushPendente pushExcluido = push(usuario, tarefaExcluida);
         PushPendente pushPreservado = push(usuario, tarefaPreservada);
         entityManager.flush();
         entityManager.clear();
@@ -81,12 +97,8 @@ class ExclusaoPersistenciaTest {
         entityManager.clear();
 
         assertFalse(comunidades.existsById(excluida.getIdComunidade()));
-        assertFalse(tarefas.existsById(tarefaExcluida.getIdTarefa()));
-        assertFalse(checkins.existsById(checkinExcluido.getIdCheckin()));
         assertTrue(membros.findByComunidadeIdComunidade(excluida.getIdComunidade()).isEmpty());
         assertFalse(mensagens.existsById(mensagemExcluida.getIdMensagem()));
-        assertFalse(notificacoes.existsById(notificacaoExcluida.getIdNotificacao()));
-        assertFalse(pushes.existsById(pushExcluido.getId()));
         assertTrue(comunidades.existsById(preservada.getIdComunidade()));
         assertTrue(tarefas.existsById(tarefaPreservada.getIdTarefa()));
         assertTrue(checkins.existsById(checkinPreservado.getIdCheckin()));

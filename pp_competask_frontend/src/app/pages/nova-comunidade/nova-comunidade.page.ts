@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -6,6 +7,7 @@ import { Capacitor } from '@capacitor/core';
 import { Camera, CameraDirection, CameraResultType, CameraSource } from '@capacitor/camera';
 import { ActionSheetController, IonButton, IonContent, IonIcon } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
+import { forkJoin } from 'rxjs';
 import {
   addOutline,
   arrowBackOutline,
@@ -18,6 +20,7 @@ import {
 } from 'ionicons/icons';
 
 import { ComunidadesService } from '../../services/comunidades.service';
+import { CheckinsService } from '../../services/checkins.service';
 import { UsuarioService } from '../../services/usuario.service';
 
 @Component({
@@ -50,7 +53,8 @@ export class NovaComunidadePage implements OnInit {
     private readonly router: Router,
     private readonly comunidadesService: ComunidadesService,
     private readonly usuarioService: UsuarioService,
-    private readonly actionSheetController: ActionSheetController
+    private readonly actionSheetController: ActionSheetController,
+    private readonly checkinsService: CheckinsService
   ) {
     this.form = this.formBuilder.group({
       nome: ['', Validators.required],
@@ -141,28 +145,52 @@ export class NovaComunidadePage implements OnInit {
   }
 
   excluirComunidade(): void {
-    if (!this.comunidadeId) {
+    if (!this.comunidadeId || this.salvando) {
       return;
     }
 
-    const confirmar = window.confirm('Excluir esta comunidade permanentemente? Todas as tarefas, check-ins, mensagens e pontuações vinculadas serão apagados.');
-    if (!confirmar) {
-      return;
-    }
-
+    const comunidadeId = this.comunidadeId;
     this.salvando = true;
     this.mensagemAcao = '';
-
-    this.comunidadesService.excluir(this.comunidadeId).subscribe({
-      next: () => {
-        this.salvando = false;
-        this.router.navigate(['/comunidades']);
+    forkJoin({
+      tarefas: this.comunidadesService.listarTarefas(Number(comunidadeId)),
+      checkins: this.checkinsService.listarPorComunidade(Number(comunidadeId)),
+    }).subscribe({
+      next: ({ tarefas, checkins }) => {
+        if (tarefas.length || checkins.length) {
+          this.informarComunidadeComDados();
+          return;
+        }
+        const confirmar = window.confirm('Excluir esta comunidade permanentemente? Os membros e as mensagens vinculadas serão removidos.');
+        if (!confirmar) {
+          this.salvando = false;
+          return;
+        }
+        this.comunidadesService.excluir(comunidadeId).subscribe({
+          next: () => {
+            this.salvando = false;
+            this.router.navigate(['/comunidades']);
+          },
+          error: (erro: HttpErrorResponse) => {
+            if (erro.status === 409 && erro.error?.code === 'COMUNIDADE_COM_DADOS') {
+              this.informarComunidadeComDados();
+            } else {
+              this.salvando = false;
+              this.mensagemAcao = 'Não foi possível excluir a comunidade.';
+            }
+          },
+        });
       },
       error: () => {
         this.salvando = false;
-        this.mensagemAcao = 'Não foi possível excluir a comunidade.';
+        this.mensagemAcao = 'Não foi possível verificar as tarefas e os check-ins. A comunidade não foi excluída.';
       },
     });
+  }
+
+  private informarComunidadeComDados(): void {
+    this.salvando = false;
+    this.mensagemAcao = 'Não é possível excluir uma comunidade que possui tarefas ou check-ins.';
   }
 
   async escolherOrigemFoto(): Promise<void> {

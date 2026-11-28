@@ -26,7 +26,6 @@ import br.cefetmg.pp_competask.repository.ComunidadeRepository;
 import br.cefetmg.pp_competask.repository.MembroComunidadeRepository;
 import br.cefetmg.pp_competask.repository.MensagemRepository;
 import br.cefetmg.pp_competask.repository.NotificacaoRepository;
-import br.cefetmg.pp_competask.repository.PushPendenteRepository;
 import br.cefetmg.pp_competask.repository.TarefaRepository;
 import br.cefetmg.pp_competask.repository.UsuarioRepository;
 
@@ -56,9 +55,6 @@ public class ComunidadeService {
 
     @Autowired
     private NotificacaoRepository notificacaoRepository;
-
-    @Autowired
-    private PushPendenteRepository pushPendenteRepository;
 
     @Autowired
     private ImagemService imagemService;
@@ -206,7 +202,7 @@ public class ComunidadeService {
 
     @Transactional(rollbackFor = IOException.class)
     public void excluir(Long id, Long usuarioId) throws IOException {
-        Comunidade comunidade = comunidadeRepository.findById(id)
+        Comunidade comunidade = comunidadeRepository.buscarParaAlteracao(id)
                 .orElseThrow(() -> new IllegalArgumentException("Comunidade não encontrada."));
 
         MembroComunidade administrador = membroComunidadeRepository
@@ -215,19 +211,12 @@ public class ComunidadeService {
             throw new IllegalStateException("Apenas o administrador pode excluir a comunidade.");
         }
 
-        List<Checkin> checkins = checkinRepository.findAllByComunidadeIdComunidade(id);
-        for (Checkin checkin : checkins) {
-            imagemService.excluir(checkin.getFotoPublicId());
+        if (tarefaRepository.existsByComunidadeIdComunidade(id)
+                || checkinRepository.existsByComunidadeIdComunidade(id)) {
+            throw new ComunidadeComDadosException();
         }
         imagemService.excluir(comunidade.getFotoPublicId());
-
-        pushPendenteRepository.excluirPorComunidadeId(id);
-        notificacaoRepository.excluirPorComunidadeId(id);
-        checkinRepository.deleteAll(checkins);
-        checkinRepository.flush();
         mensagemRepository.excluirPorComunidadeId(id);
-        tarefaRepository.deleteAll(tarefaRepository.findAllByComunidadeIdComunidade(id));
-        tarefaRepository.flush();
         comunidadeRepository.delete(comunidade);
     }
 

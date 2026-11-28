@@ -14,6 +14,8 @@ public interface CheckinRepository extends JpaRepository<Checkin, Long> {
 
     boolean existsByTarefaIdTarefa(Long tarefaId);
 
+    boolean existsByComunidadeIdComunidade(Long comunidadeId);
+
     boolean existsByUsuarioIdUsuarioAndComunidadeIdComunidadeAndTarefaIdTarefa(Long usuarioId, Long comunidadeId,
             Long tarefaId);
 
