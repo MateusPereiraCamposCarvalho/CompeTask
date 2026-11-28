@@ -68,7 +68,7 @@
       <ion-button class="primary-button" type="submit" expand="block">
         {{ textoBotaoSalvar }}
       </ion-button>
-      <ion-button *ngIf="tarefaId" class="danger-button" type="button" expand="block" fill="outline" (click)="excluirTarefa()">EXCLUIR TAREFA</ion-button>
+      <ion-button *ngIf="tarefaId" class="danger-button" type="button" expand="block" fill="outline" [disabled]="exclusaoEmAndamento" (click)="excluirTarefa()">EXCLUIR TAREFA</ion-button>
     </form>
   </section>
 

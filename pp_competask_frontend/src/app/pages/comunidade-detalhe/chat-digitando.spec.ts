@@ -240,11 +240,9 @@ describe('Indicador de digitação do chat', () => {
     expect(descricao.textContent).toContain('Descrição do exercício');
     expect(getComputedStyle(campo).backgroundColor).toBe('rgb(244, 246, 251)');
     expect(getComputedStyle(textarea).backgroundColor).toBe('rgb(244, 246, 251)');
-    if (window.matchMedia('(max-width: 520px)').matches) {
-      expect(getComputedStyle(card).backgroundColor).toBe('rgb(48, 36, 61)');
-      expect(getComputedStyle(titulo).color).toBe('rgb(255, 255, 255)');
-      expect(getComputedStyle(descricao).color).toBe('rgb(255, 255, 255)');
-    }
+    expect(getComputedStyle(card).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(titulo).color).toBe('rgb(27, 33, 77)');
+    expect(getComputedStyle(descricao).color).toBe('rgb(27, 33, 77)');
     fixture.destroy();
   });
 });

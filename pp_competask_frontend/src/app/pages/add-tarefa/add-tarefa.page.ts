@@ -18,6 +18,7 @@ import {
 } from 'ionicons/icons';
 
 import { TarefaModel } from '../../models/tarefa.model';
+import { CheckinsService } from '../../services/checkins.service';
 import { TarefasService } from '../../services/tarefas.service';
 import { UsuarioService } from '../../services/usuario.service';
 
@@ -45,6 +46,7 @@ export class TarefaPage {
   tarefaId: string | null = null;
   comunidadeId: string | null = null;
   mensagemAcao = '';
+  exclusaoEmAndamento = false;
   ajudaPrioridadeAberta = false;
   form = this.formBuilder.group({
     titulo: ['', Validators.required],
@@ -69,6 +71,7 @@ export class TarefaPage {
     private readonly router: Router,
     private readonly tarefasService: TarefasService,
     private readonly usuarioService: UsuarioService,
+    private readonly checkinsService: CheckinsService,
   ) {
     addIcons({
       calendarOutline,
@@ -160,8 +163,7 @@ export class TarefaPage {
   }
 
   excluirTarefa(): void {
-    if (!this.tarefaId) {
-      console.log("1")
+    if (!this.tarefaId || this.exclusaoEmAndamento) {
       return;
     }
 
@@ -174,23 +176,68 @@ export class TarefaPage {
 
     const confirmar = window.confirm('Tem certeza que deseja excluir esta tarefa?');
     if (!confirmar) {
-      console.log("2")
       return;
     }
 
-    this.tarefasService.excluir(this.tarefaId).subscribe({
+    const tarefaId = this.tarefaId;
+    this.mensagemAcao = '';
+    this.exclusaoEmAndamento = true;
+    this.verificarCheckins(tarefaId, (existeCheckin) => {
+      if (existeCheckin) {
+        this.informarTarefaComCheckin();
+      } else {
+        this.enviarExclusao(tarefaId);
+      }
+    });
+  }
+
+  private enviarExclusao(tarefaId: string): void {
+    this.tarefasService.excluir(tarefaId).subscribe({
       next: (resultado: void) => {
+        this.exclusaoEmAndamento = false;
         this.voltar();
       },
       error: (erro: HttpErrorResponse) => {
         const tarefaComCheckin = erro.status === 409
           && (erro.error?.code === 'TAREFA_COM_CHECKIN'
             || erro.error?.message === 'Esta tarefa não pode ser excluída porque já recebeu um check-in.');
-        this.mensagemAcao = tarefaComCheckin
-          ? 'Esta tarefa não pode ser excluída porque alguém já fez check-in nela.'
-          : 'Não foi possível excluir a tarefa. Tente novamente.';
+        if (tarefaComCheckin) {
+          this.informarTarefaComCheckin();
+        } else if (erro.status >= 500 && this.comunidadeId) {
+          this.verificarCheckins(tarefaId, (existeCheckin) => {
+            if (existeCheckin) {
+              this.informarTarefaComCheckin();
+            } else {
+              this.exclusaoEmAndamento = false;
+              this.mensagemAcao = 'Não foi possível excluir a tarefa.';
+            }
+          });
+        } else {
+          this.exclusaoEmAndamento = false;
+          this.mensagemAcao = 'Não foi possível excluir a tarefa.';
+        }
       }
     });
+  }
+
+  private verificarCheckins(tarefaId: string, aoVerificar: (existe: boolean) => void): void {
+    if (!this.comunidadeId) {
+      aoVerificar(false);
+      return;
+    }
+
+    this.checkinsService.listarPorComunidade(Number(this.comunidadeId)).subscribe({
+      next: (checkins) => aoVerificar(checkins.some((checkin) => String(checkin.tarefaId) === tarefaId)),
+      error: () => {
+        this.exclusaoEmAndamento = false;
+        this.mensagemAcao = 'Não foi possível verificar se a tarefa já possui check-ins. A tarefa não foi excluída.';
+      },
+    });
+  }
+
+  private informarTarefaComCheckin(): void {
+    this.exclusaoEmAndamento = false;
+    this.mensagemAcao = 'Esta tarefa não pode ser excluída porque já foi concluída por um usuário que fez check-in.';
   }
 
   voltar(): void {

@@ -478,6 +478,7 @@
 
 .checkin-body h2 {
   margin: 0 0 3px;
+  color: var(--cp-ink, #1b214d);
   font-size: 1rem;
   font-weight: 700;
 }
@@ -490,23 +491,9 @@
 
 .checkin-description {
   margin: 0;
+  color: var(--cp-ink, #1b214d);
   font-size: 0.88rem;
   line-height: 1.4;
-}
-
-@media (max-width: 520px) {
-  .checkin-body {
-    background: #30243d;
-  }
-
-  .checkin-body h2,
-  .checkin-description {
-    color: #ffffff;
-  }
-
-  .checkin-author {
-    color: #d7ccdf;
-  }
 }
 
 .ranking-tabs {
