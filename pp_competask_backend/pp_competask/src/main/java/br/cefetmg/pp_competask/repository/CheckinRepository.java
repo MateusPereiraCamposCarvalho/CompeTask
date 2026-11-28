@@ -12,6 +12,8 @@ import br.cefetmg.pp_competask.model.Checkin;
 @Repository
 public interface CheckinRepository extends JpaRepository<Checkin, Long> {
 
+    boolean existsByTarefaIdTarefa(Long tarefaId);
+
     boolean existsByUsuarioIdUsuarioAndComunidadeIdComunidadeAndTarefaIdTarefa(Long usuarioId, Long comunidadeId,
             Long tarefaId);
 

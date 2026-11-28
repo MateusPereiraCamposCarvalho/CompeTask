@@ -20,9 +20,17 @@
         <textarea formControlName="descricao" placeholder="Descreva a tarefa..." style="resize: none;"></textarea>
       </label>
 
-      <label class="field-label">Prioridade</label>
+      <div class="priority-label">
+        <label class="field-label" for="prioridade">Prioridade</label>
+        <button type="button" class="priority-help-button" aria-label="Explicar prioridade"
+          [attr.aria-expanded]="ajudaPrioridadeAberta" aria-controls="ajuda-prioridade"
+          (click)="ajudaPrioridadeAberta = !ajudaPrioridadeAberta">?</button>
+      </div>
+      <small id="ajuda-prioridade" class="field-help" *ngIf="ajudaPrioridadeAberta">
+        Quanto menor o número, maior a prioridade: 1 é a mais prioritária; 2 vem em seguida, e assim por diante.
+      </small>
       <label class="input-shell" [class.input-shell--invalid]="form.controls['prioridade'].touched && form.controls['prioridade'].invalid">
-        <input type="number" formControlName="prioridade" placeholder="Ex: 1, 5, 10..." min="1" />
+        <input id="prioridade" type="number" formControlName="prioridade" placeholder="Ex: 1, 5, 10..." min="1" />
       </label>
 
       <label class="field-label">Data de Realização</label>

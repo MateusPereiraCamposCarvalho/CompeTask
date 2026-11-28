@@ -48,6 +48,7 @@ body {
  * Paleta original mantida: roxo #52008c, turquesa #18d3c7, azul-noite #1b214d.
  */
 :root {
+  --cp-safe-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px), var(--ion-safe-area-top, 0px));
   --cp-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
 	--cp-page-title-size: clamp(1.2rem, 4.2vw, 1.25rem);
 	--ion-font-family: 'Inter', 'Roboto', 'Segoe UI', Arial, sans-serif;

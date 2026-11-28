@@ -5,7 +5,7 @@
 
 .tasks-screen {
   --background: #e9ecf5;
-  --padding-top: 16px;
+  --padding-top: calc(16px + var(--cp-safe-top));
   --padding-bottom: calc(108px + var(--cp-safe-bottom));
   color: var(--cp-ink, #1b214d);
 }

@@ -4,6 +4,7 @@
 
 .usuario-page {
   --background: var(--cp-surface-alt);
+  --padding-top: var(--cp-safe-top);
   --padding-bottom: calc(94px + var(--cp-safe-bottom));
   color: var(--cp-ink);
 }

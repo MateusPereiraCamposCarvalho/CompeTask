@@ -65,7 +65,7 @@ public class CheckinService {
 		Comunidade comunidade = comunidadeRepository.findById(dto.getComunidadeId())
 				.orElseThrow(() -> new IllegalArgumentException("Comunidade não encontrada."));
 
-		Tarefa tarefa = tarefaRepository.findById(dto.getTarefaId())
+		Tarefa tarefa = tarefaRepository.buscarParaAlteracao(dto.getTarefaId())
 				.orElseThrow(() -> new IllegalArgumentException("Tarefa não encontrada."));
 
 		if (tarefa.isConcluida()) {

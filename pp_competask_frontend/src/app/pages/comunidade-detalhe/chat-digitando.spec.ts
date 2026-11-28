@@ -31,7 +31,7 @@ describe('Indicador de digitação do chat', () => {
       providers: [
         provideRouter([]),
         { provide: ChatService, useValue: chat },
-        { provide: ComunidadesService, useValue: { listarMensagens: () => of([]) } },
+        { provide: ComunidadesService, useValue: { listarMensagens: () => of([]), listarTarefas: () => of([]) } },
         { provide: TarefasService, useValue: {} },
         { provide: CheckinsService, useValue: {} },
         { provide: UsuarioService, useValue: { obterUsuarioSessao: () => ({ id: '1' }) } },
@@ -144,6 +144,20 @@ describe('Indicador de digitação do chat', () => {
     expect(getComputedStyle(header).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
 
     scroll.remove();
+    fixture.destroy();
+  });
+
+  it('respeita a área segura do sistema no cabeçalho fixo', () => {
+    const root = document.documentElement;
+    const anterior = root.style.getPropertyValue('--safe-area-inset-top');
+    root.style.setProperty('--safe-area-inset-top', '30px');
+    const header = fixture.nativeElement.querySelector('.community-detail-header') as HTMLElement;
+    expect(getComputedStyle(header).top).toBe('30px');
+    if (anterior) {
+      root.style.setProperty('--safe-area-inset-top', anterior);
+    } else {
+      root.style.removeProperty('--safe-area-inset-top');
+    }
     fixture.destroy();
   });
 });

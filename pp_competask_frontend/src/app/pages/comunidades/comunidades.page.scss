@@ -4,7 +4,7 @@
 
 .communities-screen {
   --background: var(--cp-surface-alt, #f4f6fb);
-  --padding-top: 8px;
+  --padding-top: calc(8px + var(--cp-safe-top));
   --padding-bottom: calc(108px + var(--cp-safe-bottom));
   color: var(--cp-ink, #1b214d);
 }

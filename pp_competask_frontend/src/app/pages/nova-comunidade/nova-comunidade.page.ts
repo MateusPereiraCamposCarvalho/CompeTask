@@ -145,7 +145,7 @@ export class NovaComunidadePage implements OnInit {
       return;
     }
 
-    const confirmar = window.confirm('Tem certeza que deseja excluir esta comunidade?');
+    const confirmar = window.confirm('Excluir esta comunidade permanentemente? Todas as tarefas, check-ins, mensagens e pontuações vinculadas serão apagados.');
     if (!confirmar) {
       return;
     }

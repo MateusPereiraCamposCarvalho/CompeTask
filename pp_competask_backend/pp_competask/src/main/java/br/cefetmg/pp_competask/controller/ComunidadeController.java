@@ -126,10 +126,12 @@ public class ComunidadeController {
     @Operation(summary = "Excluir comunidade", description = "")
     public ResponseEntity<ComunidadeResponseDTO> excluir(@PathVariable Long id) {
         try {
-            comunidadeService.excluir(id);
+            comunidadeService.excluir(id, UsuarioLogado.getId());
             return ResponseEntity.noContent().build();
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage());
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage());
         } catch (IOException ex) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Não foi possível excluir a imagem.");
         }

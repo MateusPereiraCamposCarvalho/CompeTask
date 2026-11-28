@@ -45,6 +45,7 @@ export class TarefaPage {
   tarefaId: string | null = null;
   comunidadeId: string | null = null;
   mensagemAcao = '';
+  ajudaPrioridadeAberta = false;
   form = this.formBuilder.group({
     titulo: ['', Validators.required],
     descricao: [''],
@@ -181,8 +182,10 @@ export class TarefaPage {
       next: (resultado: void) => {
         this.voltar();
       },
-      error: () => {
-        console.log("deu erro aqui na hora de EXCLUIR tarefa do usuario no banco")
+      error: (erro: HttpErrorResponse) => {
+        this.mensagemAcao = typeof erro.error?.message === 'string'
+          ? erro.error.message
+          : 'Não foi possível excluir a tarefa. Tente novamente.';
       }
     });
   }

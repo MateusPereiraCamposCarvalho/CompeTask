@@ -83,6 +83,7 @@ export class ComunidadeDetalhePage implements OnDestroy {
   private readonly nomesUsuarios = new Map<number, string>();
   private readonly usuariosDigitando = new Map<number, { nome: string; timeoutId: number }>();
   private timeoutDigitacaoId: number | null = null;
+  private timeoutMensagemCheckinId: number | null = null;
   private digitacaoEnviada = false;
   private ultimoEnvioDigitacao = 0;
 
@@ -125,6 +126,9 @@ export class ComunidadeDetalhePage implements OnDestroy {
 
   ngOnDestroy(): void {
     this.encerrarChat();
+    if (this.timeoutMensagemCheckinId !== null) {
+      window.clearTimeout(this.timeoutMensagemCheckinId);
+    }
   }
 
   get nomesDigitando(): string[] {
@@ -200,6 +204,10 @@ export class ComunidadeDetalhePage implements OnDestroy {
         if (this.abaAtual === 'chat') {
           this.carregarMensagens();
           this.conectarChat();
+        } else if (this.abaAtual === 'ranking') {
+          this.carregarRanking();
+        } else if (this.abaAtual === 'membros') {
+          this.carregarMembros();
         }
       },
       error: () => {
@@ -255,7 +263,13 @@ export class ComunidadeDetalhePage implements OnDestroy {
       this.pararDigitacao();
     }
     this.abaAtual = aba;
+    if (aba === 'tarefas' && this.comunidade.idComunidade) {
+      this.carregarTarefas(this.usuarioAtualId);
+    }
     if (aba === 'checkins') {
+      if (this.comunidade.idComunidade) {
+        this.carregarTarefas(this.usuarioAtualId);
+      }
       this.carregarCheckins();
     }
     if (aba === 'chat') {
@@ -316,7 +330,7 @@ export class ComunidadeDetalhePage implements OnDestroy {
           next: () => {
             this.checkinEnviando = false;
             tarefa.concluidaPeloUsuario = true;
-            this.mensagemAcao = 'Check-in realizado! Sua pontuação aumentou.';
+            this.mostrarSucessoCheckin();
             this.fecharNovoCheckin();
             this.carregarComunidade();
           },
@@ -611,6 +625,20 @@ export class ComunidadeDetalhePage implements OnDestroy {
     this.fotoPreview = '';
     this.fotoArquivo = null;
     this.checkinEnviando = false;
+  }
+
+  private mostrarSucessoCheckin(): void {
+    const mensagem = 'Check-in realizado! Sua pontuação aumentou.';
+    if (this.timeoutMensagemCheckinId !== null) {
+      window.clearTimeout(this.timeoutMensagemCheckinId);
+    }
+    this.mensagemAcao = mensagem;
+    this.timeoutMensagemCheckinId = window.setTimeout(() => {
+      if (this.mensagemAcao === mensagem) {
+        this.mensagemAcao = '';
+      }
+      this.timeoutMensagemCheckinId = null;
+    }, 5000);
   }
 
   private montarDescricaoCheckin(): string {

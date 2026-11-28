@@ -1,6 +1,7 @@
 package br.cefetmg.pp_competask.controller;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -84,12 +85,14 @@ public class TarefaController {
     // excluir tarefa
     @DeleteMapping("/{id}")
     @Operation(summary = "Excluir tarefa", description = "")
-    public ResponseEntity<TarefaResponseDTO> excluir(@PathVariable Long id) {
+    public ResponseEntity<?> excluir(@PathVariable Long id) {
         try {
-            tarefaService.excluir(id);
+            tarefaService.excluir(id, UsuarioLogado.getId());
             return ResponseEntity.noContent().build();
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage());
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", ex.getMessage()));
         }
     }
 

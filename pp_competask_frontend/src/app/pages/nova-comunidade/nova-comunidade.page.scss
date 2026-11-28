@@ -5,7 +5,7 @@
 .community-create-screen {
   --background: var(--cp-surface, #ffffff);
   color: var(--cp-ink, #1b214d);
-  --padding-top: 10px;
+  --padding-top: calc(10px + var(--cp-safe-top));
   --padding-bottom: calc(26px + var(--cp-safe-bottom));
 }
 

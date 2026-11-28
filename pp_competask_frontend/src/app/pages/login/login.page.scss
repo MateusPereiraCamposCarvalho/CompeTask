@@ -4,7 +4,7 @@
 
 .auth-screen {
   --background: var(--cp-surface-alt);
-  --padding-top: 24px;
+  --padding-top: calc(24px + var(--cp-safe-top));
   --padding-bottom: calc(24px + var(--cp-safe-bottom));
   --padding-start: 18px;
   --padding-end: 18px;

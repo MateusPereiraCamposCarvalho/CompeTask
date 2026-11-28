@@ -21,6 +21,7 @@ import br.cefetmg.pp_competask.repository.CheckinRepository;
 import br.cefetmg.pp_competask.repository.ComunidadeRepository;
 import br.cefetmg.pp_competask.repository.MembroComunidadeRepository;
 import br.cefetmg.pp_competask.repository.NotificacaoRepository;
+import br.cefetmg.pp_competask.repository.PushPendenteRepository;
 import br.cefetmg.pp_competask.repository.TarefaRepository;
 import br.cefetmg.pp_competask.repository.UsuarioRepository;
 
@@ -44,6 +45,9 @@ public class TarefaService {
 
     @Autowired
     private NotificacaoRepository notificacaoRepository;
+
+    @Autowired
+    private PushPendenteRepository pushPendenteRepository;
 
     @Autowired
     private StreakService streakService;
@@ -122,14 +126,21 @@ public class TarefaService {
     }
 
     @Transactional
-    public void excluir(Long id) {
-        // verificar se existe pra ai mandar excluir
-        if (!tarefaRepository.existsById(id)) {
-            throw new IllegalArgumentException("Tarefa não encontrada.");
+    public void excluir(Long id, Long usuarioId) {
+        Tarefa tarefa = tarefaRepository.buscarParaAlteracao(id)
+                .orElseThrow(() -> new IllegalArgumentException("Tarefa não encontrada."));
+        if (tarefa.isInComunidade()) {
+            validarAdministrador(usuarioId, tarefa.getComunidade().getIdComunidade());
+        } else if (tarefa.getUsuario() == null || !tarefa.getUsuario().getIdUsuario().equals(usuarioId)) {
+            throw new IllegalStateException("Apenas o proprietário pode excluir esta tarefa.");
         }
 
+        if (checkinRepository.existsByTarefaIdTarefa(id)) {
+            throw new IllegalStateException("Esta tarefa não pode ser excluída porque já recebeu um check-in.");
+        }
+        pushPendenteRepository.excluirPorTarefaId(id);
         notificacaoRepository.excluirPorTarefaId(id);
-        tarefaRepository.deleteById(id);
+        tarefaRepository.delete(tarefa);
     }
 
     @Transactional
