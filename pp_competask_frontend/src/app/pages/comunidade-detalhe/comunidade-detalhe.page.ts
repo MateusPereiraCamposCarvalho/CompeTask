@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy } from '@angular/core';
+import { afterNextRender, Component, Injector, OnDestroy, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -47,6 +47,7 @@ const PERIODOS_BACKEND: Record<PeriodoRanking, PeriodoRankingBackend> = {
   imports: [CommonModule, FormsModule, IonContent, IonIcon],
 })
 export class ComunidadeDetalhePage implements OnDestroy {
+  @ViewChild(IonContent) private conteudo?: IonContent;
   abaAtual: AbaComunidade = 'tarefas';
   rankingAtual: PeriodoRanking = 'semanal';
   novoCheckinAberto = false;
@@ -115,7 +116,8 @@ export class ComunidadeDetalhePage implements OnDestroy {
     private readonly tarefasService: TarefasService,
     private readonly usuarioService: UsuarioService,
     private readonly checkinsService: CheckinsService,
-    private readonly chatService: ChatService
+    private readonly chatService: ChatService,
+    private readonly injector: Injector
   ) {
     addIcons({arrowBackOutline,peopleOutline,filterOutline,caretDownOutline,checkmarkCircleOutline,calendarOutline,flagOutline,chevronForwardOutline,addOutline,paperPlaneOutline,cameraOutline,imageOutline,chatbubbleOutline,checkboxOutline,chevronDownOutline,trophyOutline,});
   }
@@ -261,6 +263,9 @@ export class ComunidadeDetalhePage implements OnDestroy {
   selecionarAba(aba: AbaComunidade): void {
     if (this.abaAtual === 'chat' && aba !== 'chat') {
       this.pararDigitacao();
+      afterNextRender(() => {
+        if (this.abaAtual !== 'chat') void this.conteudo?.scrollToTop(0);
+      }, { injector: this.injector });
     }
     this.abaAtual = aba;
     if (aba === 'tarefas' && this.comunidade.idComunidade) {
@@ -533,6 +538,11 @@ export class ComunidadeDetalhePage implements OnDestroy {
     this.comunidadesService.listarMensagens(this.comunidade.idComunidade).subscribe({
       next: (mensagens) => {
         this.mensagens = mensagens;
+        if (mensagens.length) {
+          afterNextRender(() => {
+            if (this.abaAtual === 'chat') void this.conteudo?.scrollToBottom(0);
+          }, { injector: this.injector });
+        }
       },
       error: () => {
         this.mensagemAcao = 'Não foi possível carregar o histórico do chat.';

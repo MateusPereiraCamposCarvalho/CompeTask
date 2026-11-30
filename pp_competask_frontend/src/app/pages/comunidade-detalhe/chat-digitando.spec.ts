@@ -143,6 +143,36 @@ describe('Indicador de digitação do chat', () => {
     fixture.destroy();
   });
 
+  it('abre o histórico na última mensagem, acima do campo de envio', async () => {
+    const mensagens: MensagemModel[] = Array.from({ length: 40 }, (_, indice) => ({
+      id: indice + 1, usuarioId: 2, nomeUsuario: 'Ana', comunidadeId: 12,
+      conteudo: `Mensagem ${indice + 1}`, dataHoraEnvio: '',
+    }));
+    spyOn(TestBed.inject(ComunidadesService), 'listarMensagens').and.returnValue(of(mensagens));
+    const host = fixture.nativeElement as HTMLElement;
+    host.style.cssText = 'display:block; position:fixed; inset:0; width:100%; height:100%;';
+
+    pagina.selecionarAba('tarefas');
+    pagina.selecionarAba('chat');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+
+    const scroll = await (host.querySelector('ion-content') as HTMLIonContentElement).getScrollElement();
+    const ultima = host.querySelector('.chat-bubble:last-child') as HTMLElement;
+    const formulario = host.querySelector('.chat-form') as HTMLElement;
+    expect(scroll.scrollTop).toBeGreaterThan(0);
+    expect(ultima.textContent).toContain('Mensagem 40');
+    expect(ultima.getBoundingClientRect().bottom).toBeLessThanOrEqual(formulario.getBoundingClientRect().top + 2);
+
+    pagina.selecionarAba('tarefas');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    expect(scroll.scrollTop).toBe(0);
+    fixture.destroy();
+  });
+
   it('mantém o cabeçalho visível ao rolar o conteúdo da comunidade', () => {
     const shell = fixture.nativeElement.querySelector('.community-detail-shell') as HTMLElement;
     const header = shell.querySelector('.community-detail-header') as HTMLElement;

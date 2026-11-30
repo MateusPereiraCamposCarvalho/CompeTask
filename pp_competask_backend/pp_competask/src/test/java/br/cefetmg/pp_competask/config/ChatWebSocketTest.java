@@ -34,8 +34,12 @@ import org.springframework.web.socket.messaging.WebSocketStompClient;
 import br.cefetmg.pp_competask.controller.ChatController;
 import br.cefetmg.pp_competask.dto.DigitandoRequestDTO;
 import br.cefetmg.pp_competask.dto.DigitandoResponseDTO;
+import br.cefetmg.pp_competask.model.MembroComunidade;
 import br.cefetmg.pp_competask.model.Usuario;
+import br.cefetmg.pp_competask.repository.ComunidadeRepository;
 import br.cefetmg.pp_competask.repository.MembroComunidadeRepository;
+import br.cefetmg.pp_competask.repository.MensagemRepository;
+import br.cefetmg.pp_competask.repository.UsuarioRepository;
 import br.cefetmg.pp_competask.security.JwtService;
 import br.cefetmg.pp_competask.security.UsuarioAutenticado;
 import br.cefetmg.pp_competask.security.UsuarioDetailsService;
@@ -46,7 +50,7 @@ class ChatWebSocketTest {
     @SpringBootConfiguration
     @EnableAutoConfiguration(exclude = { DataSourceAutoConfiguration.class, HibernateJpaAutoConfiguration.class,
             SecurityAutoConfiguration.class })
-    @Import({ WebSocketConfig.class, ChatController.class })
+    @Import({ WebSocketConfig.class, ChatController.class, MensagemService.class })
     static class TestApplication {
     }
 
@@ -55,7 +59,9 @@ class ChatWebSocketTest {
     @MockitoBean private JwtService jwt;
     @MockitoBean private UsuarioDetailsService usuarios;
     @MockitoBean private MembroComunidadeRepository membros;
-    @MockitoBean private MensagemService mensagens;
+    @MockitoBean private MensagemRepository mensagens;
+    @MockitoBean private UsuarioRepository usuariosRepository;
+    @MockitoBean private ComunidadeRepository comunidades;
 
     @Test
     void transmiteDigitacaoDoUsuarioAutenticadoParaOutroMembro() throws Exception {
@@ -65,8 +71,11 @@ class ChatWebSocketTest {
         when(usuarios.loadUserByUsername("emissor")).thenReturn(usuario(1L));
         when(usuarios.loadUserByUsername("receptor")).thenReturn(usuario(2L));
         when(membros.existsByUsuarioIdUsuarioAndComunidadeIdComunidadeAndAtivoTrue(2L, 12L)).thenReturn(true);
-        when(mensagens.informarDigitacao(12L, 1L, true)).thenReturn(new DigitandoResponseDTO(1L, "Ana", true));
-        when(mensagens.informarDigitacao(12L, 1L, false)).thenReturn(new DigitandoResponseDTO(1L, "Ana", false));
+        Usuario autora = new Usuario();
+        autora.setNome("Ana");
+        MembroComunidade membro = new MembroComunidade();
+        membro.setUsuario(autora);
+        when(membros.findByUsuarioIdUsuarioAndComunidadeIdComunidadeAndAtivoTrue(1L, 12L)).thenReturn(membro);
 
         WebSocketStompClient client = new WebSocketStompClient(new StandardWebSocketClient());
         client.setMessageConverter(new CompositeMessageConverter(
@@ -106,7 +115,7 @@ class ChatWebSocketTest {
 
             assertNotNull(evento.get());
             assertEquals(new DigitandoResponseDTO(1L, "Ana", true), evento.get());
-            verify(mensagens, atLeastOnce()).informarDigitacao(12L, 1L, true);
+            verify(membros, atLeastOnce()).findByUsuarioIdUsuarioAndComunidadeIdComunidadeAndAtivoTrue(1L, 12L);
 
             StompHeaders envio = new StompHeaders();
             envio.setDestination("/app/comunidade/12/digitando");
@@ -114,7 +123,7 @@ class ChatWebSocketTest {
             emissor.send(envio, new DigitandoRequestDTO(false));
             assertTrue(parado.await(5, TimeUnit.SECONDS));
             assertEquals(new DigitandoResponseDTO(1L, "Ana", false), eventoParado.get());
-            verify(mensagens).informarDigitacao(12L, 1L, false);
+            verify(membros, atLeast(2)).findByUsuarioIdUsuarioAndComunidadeIdComunidadeAndAtivoTrue(1L, 12L);
         } finally {
             if (emissor != null && emissor.isConnected()) emissor.disconnect();
             if (receptor != null && receptor.isConnected()) receptor.disconnect();

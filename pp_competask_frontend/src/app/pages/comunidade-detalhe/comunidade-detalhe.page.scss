@@ -382,6 +382,7 @@
 
 .chat-form {
   position: fixed;
+  z-index: 9;
   left: 50%;
   bottom: calc(66px + var(--cp-safe-bottom));
   transform: translateX(-50%);

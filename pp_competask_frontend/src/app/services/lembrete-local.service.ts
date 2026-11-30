@@ -170,7 +170,6 @@ export class LembreteLocalService {
           body: `Está na hora de realizar a tarefa: ${tarefa.titulo}`,
           channelId: CANAL_LEMBRETES,
           smallIcon: 'ic_lembrete',
-          largeIcon: 'competask_logo',
           foreground: true,
           schedule: { at: data, allowWhileIdle: true },
           isExactNotification: horarioExato,

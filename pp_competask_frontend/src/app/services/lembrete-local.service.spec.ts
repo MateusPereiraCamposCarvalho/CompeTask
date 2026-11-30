@@ -86,7 +86,7 @@ describe('LembreteLocalService', () => {
     expect(agendadas[0].schedule?.at).toEqual(new Date(2099, 11, 1, 10, 30));
     expect(agendadas[0].foreground).toBeTrue();
     expect(agendadas[0].smallIcon).toBe('ic_lembrete');
-    expect(agendadas[0].largeIcon).toBe('competask_logo');
+    expect(agendadas[0].largeIcon).toBeUndefined();
     expect(agendadas[1].id).not.toBe(1);
     expect(agendadas[1].body).toContain('Comunidade');
     expect(notificacoes.cancel).toHaveBeenCalledWith({ notifications: [{ id: 5 }] });
