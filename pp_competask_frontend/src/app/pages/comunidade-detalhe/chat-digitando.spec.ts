@@ -64,6 +64,24 @@ describe('Indicador de digitação do chat', () => {
     fixture.destroy();
   }));
 
+  it('repete o estado enquanto digita para quem entrou no chat depois', fakeAsync(() => {
+    pagina.atualizarMensagemChat('Olá');
+    chat.enviarDigitacao.calls.reset();
+
+    tick(1000);
+    expect(chat.enviarDigitacao).toHaveBeenCalledOnceWith(12, true);
+
+    pagina.atualizarMensagemChat('Olá novamente');
+    tick(1000);
+    expect(chat.enviarDigitacao.calls.mostRecent().args).toEqual([12, true]);
+    tick(1000);
+    expect(chat.enviarDigitacao.calls.mostRecent().args).toEqual([12, false]);
+    chat.enviarDigitacao.calls.reset();
+    tick(2000);
+    expect(chat.enviarDigitacao).not.toHaveBeenCalled();
+    fixture.destroy();
+  }));
+
   it('exibe outras pessoas e remove indicadores ao parar, enviar ou expirar', fakeAsync(() => {
     receberDigitacao({ usuarioId: 1, nomeUsuario: 'Eu', digitando: true });
     receberDigitacao({ usuarioId: 2, nomeUsuario: 'Ana', digitando: true });

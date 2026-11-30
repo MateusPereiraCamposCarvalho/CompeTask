@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import java.lang.reflect.Type;
-import java.nio.charset.StandardCharsets;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -27,11 +26,13 @@ import org.springframework.messaging.simp.stomp.StompSession;
 import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.util.MimeType;
+import org.springframework.util.MimeTypeUtils;
 import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.messaging.WebSocketStompClient;
 
 import br.cefetmg.pp_competask.controller.ChatController;
+import br.cefetmg.pp_competask.dto.DigitandoRequestDTO;
 import br.cefetmg.pp_competask.dto.DigitandoResponseDTO;
 import br.cefetmg.pp_competask.model.Usuario;
 import br.cefetmg.pp_competask.repository.MembroComunidadeRepository;
@@ -65,6 +66,7 @@ class ChatWebSocketTest {
         when(usuarios.loadUserByUsername("receptor")).thenReturn(usuario(2L));
         when(membros.existsByUsuarioIdUsuarioAndComunidadeIdComunidadeAndAtivoTrue(2L, 12L)).thenReturn(true);
         when(mensagens.informarDigitacao(12L, 1L, true)).thenReturn(new DigitandoResponseDTO(1L, "Ana", true));
+        when(mensagens.informarDigitacao(12L, 1L, false)).thenReturn(new DigitandoResponseDTO(1L, "Ana", false));
 
         WebSocketStompClient client = new WebSocketStompClient(new StandardWebSocketClient());
         client.setMessageConverter(new CompositeMessageConverter(
@@ -77,25 +79,42 @@ class ChatWebSocketTest {
             emissor = conectar(client, "emissor");
             receptor = conectar(client, "receptor");
             CountDownLatch recebido = new CountDownLatch(1);
+            CountDownLatch parado = new CountDownLatch(1);
             AtomicReference<DigitandoResponseDTO> evento = new AtomicReference<>();
+            AtomicReference<DigitandoResponseDTO> eventoParado = new AtomicReference<>();
             receptor.subscribe("/topico/comunidade/12/digitando", new StompFrameHandler() {
                 @Override public Type getPayloadType(StompHeaders headers) { return DigitandoResponseDTO.class; }
                 @Override public void handleFrame(StompHeaders headers, Object payload) {
-                    evento.set((DigitandoResponseDTO) payload);
-                    recebido.countDown();
+                    DigitandoResponseDTO digitacao = (DigitandoResponseDTO) payload;
+                    if (digitacao.digitando()) {
+                        evento.set(digitacao);
+                        recebido.countDown();
+                    } else {
+                        eventoParado.set(digitacao);
+                        parado.countDown();
+                    }
                 }
             });
 
             for (int tentativa = 0; tentativa < 8 && recebido.getCount() > 0; tentativa++) {
                 StompHeaders envio = new StompHeaders();
                 envio.setDestination("/app/comunidade/12/digitando");
-                emissor.send(envio, "{\"digitando\":true}".getBytes(StandardCharsets.UTF_8));
+                envio.setContentType(MimeTypeUtils.APPLICATION_JSON);
+                emissor.send(envio, new DigitandoRequestDTO(true));
                 recebido.await(250, TimeUnit.MILLISECONDS);
             }
 
             assertNotNull(evento.get());
             assertEquals(new DigitandoResponseDTO(1L, "Ana", true), evento.get());
             verify(mensagens, atLeastOnce()).informarDigitacao(12L, 1L, true);
+
+            StompHeaders envio = new StompHeaders();
+            envio.setDestination("/app/comunidade/12/digitando");
+            envio.setContentType(MimeTypeUtils.APPLICATION_JSON);
+            emissor.send(envio, new DigitandoRequestDTO(false));
+            assertTrue(parado.await(5, TimeUnit.SECONDS));
+            assertEquals(new DigitandoResponseDTO(1L, "Ana", false), eventoParado.get());
+            verify(mensagens).informarDigitacao(12L, 1L, false);
         } finally {
             if (emissor != null && emissor.isConnected()) emissor.disconnect();
             if (receptor != null && receptor.isConnected()) receptor.disconnect();

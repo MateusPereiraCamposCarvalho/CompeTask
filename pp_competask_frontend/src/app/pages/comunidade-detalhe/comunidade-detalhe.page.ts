@@ -83,9 +83,9 @@ export class ComunidadeDetalhePage implements OnDestroy {
   private readonly nomesUsuarios = new Map<number, string>();
   private readonly usuariosDigitando = new Map<number, { nome: string; timeoutId: number }>();
   private timeoutDigitacaoId: number | null = null;
+  private intervaloDigitacaoId: number | null = null;
   private timeoutMensagemCheckinId: number | null = null;
   private digitacaoEnviada = false;
-  private ultimoEnvioDigitacao = 0;
 
   readonly opcoesOrdenacao: Array<{ chave: OrdenacaoComunidade; label: string }> = [
     { chave: 'status', label: 'Status' },
@@ -364,16 +364,14 @@ export class ComunidadeDetalhePage implements OnDestroy {
       return;
     }
 
-    const agora = Date.now();
-    if ((!this.digitacaoEnviada || agora - this.ultimoEnvioDigitacao >= 1500)
-        && this.chatService.enviarDigitacao(this.comunidade.idComunidade, true)) {
-      this.digitacaoEnviada = true;
-      this.ultimoEnvioDigitacao = agora;
-    }
     if (this.timeoutDigitacaoId !== null) {
       window.clearTimeout(this.timeoutDigitacaoId);
     }
     this.timeoutDigitacaoId = window.setTimeout(() => this.pararDigitacao(), 2000);
+    if (this.intervaloDigitacaoId === null) {
+      this.enviarDigitacao();
+      this.intervaloDigitacaoId = window.setInterval(() => this.enviarDigitacao(), 1000);
+    }
   }
 
   pararDigitacao(): void {
@@ -381,9 +379,19 @@ export class ComunidadeDetalhePage implements OnDestroy {
       window.clearTimeout(this.timeoutDigitacaoId);
       this.timeoutDigitacaoId = null;
     }
+    if (this.intervaloDigitacaoId !== null) {
+      window.clearInterval(this.intervaloDigitacaoId);
+      this.intervaloDigitacaoId = null;
+    }
     if (this.digitacaoEnviada) {
       this.chatService.enviarDigitacao(this.comunidade.idComunidade, false);
       this.digitacaoEnviada = false;
+    }
+  }
+
+  private enviarDigitacao(): void {
+    if (this.chatService.enviarDigitacao(this.comunidade.idComunidade, true)) {
+      this.digitacaoEnviada = true;
     }
   }
 
@@ -571,7 +579,7 @@ export class ComunidadeDetalhePage implements OnDestroy {
         }
       } else if (this.abaAtual === 'chat' && this.timeoutDigitacaoId !== null && this.mensagemChat.trim()) {
         this.digitacaoEnviada = false;
-        this.atualizarMensagemChat(this.mensagemChat);
+        this.enviarDigitacao();
       }
     });
   }
