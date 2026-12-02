@@ -4,7 +4,7 @@ import { provideRouter } from '@angular/router';
 import { ActionSheetController } from '@ionic/angular/standalone';
 import { ToastController } from '@ionic/angular';
 import { of, throwError } from 'rxjs';
-import { UsuarioService } from '../../services/usuario.service';
+import { FalhaLoginAposRestauracao, UsuarioService } from '../../services/usuario.service';
 import { CadastroPage } from './cadastro.page';
 
 describe('Erros de cadastro', () => {
@@ -86,5 +86,66 @@ describe('Erros de cadastro', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.form-error').textContent).toContain('Verifique sua internet');
     expect(fixture.nativeElement.querySelector('#email-erro')).toBeNull();
+  });
+
+  it('informa que a conta está desativada e pede confirmação antes de restaurar', () => {
+    const fixture = TestBed.createComponent(CadastroPage);
+    fixture.detectChanges();
+    fixture.componentInstance.cadastroForm.setValue({ nome: 'Ana', email: 'ana@example.test', senha: 'senha-antiga', foto: '' });
+    usuarios.salvar.and.returnValue(throwError(() => new HttpErrorResponse({
+      status: 400, error: { message: 'Esta conta está desativada. Para restaurá-la, confirme usando sua senha anterior.' },
+    })));
+
+    fixture.componentInstance.cadastrar();
+    fixture.detectChanges();
+    expect(usuarios.salvar).toHaveBeenCalledWith(jasmine.any(Object), false);
+    expect(fixture.nativeElement.textContent).toContain('Esta conta está desativada');
+    expect(fixture.nativeElement.textContent).toContain('RESTAURAR CONTA');
+
+    usuarios.salvar.and.returnValue(throwError(() => new HttpErrorResponse({
+      status: 400, error: { message: 'Senha anterior incorreta. A conta continua desativada.' },
+    })));
+    fixture.componentInstance.cadastrar();
+    fixture.detectChanges();
+    expect(usuarios.salvar).toHaveBeenCalledWith(jasmine.any(Object), true);
+    expect(fixture.nativeElement.textContent).toContain('Senha anterior incorreta');
+
+    const campo = fixture.nativeElement.querySelector('input[formControlName=email]') as HTMLInputElement;
+    campo.value = 'outro@example.test';
+    campo.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.contaDesativada).toBeFalse();
+  });
+
+  it('entra na conta restaurada e informa o sucesso', () => {
+    const fixture = TestBed.createComponent(CadastroPage);
+    fixture.detectChanges();
+    fixture.componentInstance.cadastroForm.setValue({ nome: 'Ana', email: 'ana@example.test', senha: 'senha-antiga', foto: '' });
+    fixture.componentInstance.contaDesativada = true;
+    const usuario = { id: '1', nome: 'Nome anterior', email: 'ana@example.test' };
+    usuarios.salvar.and.returnValue(of(usuario));
+    spyOn(fixture.componentInstance, 'exibirMensagem').and.resolveTo();
+
+    fixture.componentInstance.cadastrar();
+
+    expect(usuarios.salvar).toHaveBeenCalledWith(jasmine.any(Object), true);
+    expect(usuarios.salvarSessao).toHaveBeenCalledWith(usuario);
+    expect(fixture.componentInstance.exibirMensagem).toHaveBeenCalledWith('Sua conta foi restaurada com seus dados anteriores.');
+  });
+
+  it('orienta a entrar pelo login quando a restauração ocorre mas a autenticação falha', () => {
+    const fixture = TestBed.createComponent(CadastroPage);
+    fixture.detectChanges();
+    fixture.componentInstance.cadastroForm.setValue({ nome: 'Ana', email: 'ana@example.test', senha: 'senha-antiga', foto: '' });
+    fixture.componentInstance.contaDesativada = true;
+    usuarios.salvar.and.returnValue(throwError(() => new FalhaLoginAposRestauracao(new Error('rede'))));
+
+    fixture.componentInstance.cadastrar();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Conta restaurada');
+    expect(fixture.nativeElement.textContent).toContain('tela de login');
+    expect(fixture.componentInstance.contaDesativada).toBeFalse();
+    expect(usuarios.salvarSessao).not.toHaveBeenCalled();
   });
 });

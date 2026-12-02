@@ -1,12 +1,13 @@
 import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { UsuarioService } from './usuario.service';
+import { FalhaLoginAposRestauracao, UsuarioService } from './usuario.service';
 
 describe('Sessão do usuário', () => {
   let service: UsuarioService;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient()] });
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     service = TestBed.inject(UsuarioService);
     localStorage.removeItem('usuarioSessao');
     localStorage.removeItem('token');
@@ -35,5 +36,19 @@ describe('Sessão do usuário', () => {
     localStorage.setItem('usuarioSessao', JSON.stringify({ id: '1', nome: 'Nome', email: 'u@example.com', senha: 'senha' }));
     expect(service.obterUsuarioSessao()?.senha).toBeUndefined();
     expect(localStorage.getItem('usuarioSessao')).not.toContain('senha');
+  });
+
+  it('envia a confirmação de restauração e distingue falha no login posterior', () => {
+    const http = TestBed.inject(HttpTestingController);
+    let falha: unknown;
+    service.salvar({ id: '', nome: 'Novo', email: 'u@example.com', senha: 'senha' }, true)
+      .subscribe({ error: (erro: unknown) => falha = erro });
+    const cadastro = http.expectOne((req) => req.url.endsWith('/api/v1/usuarios'));
+    expect(cadastro.request.body.restaurarConta).toBeTrue();
+    cadastro.flush({ idUsuario: 1 });
+    http.expectOne((req) => req.url.endsWith('/api/v1/usuarios/login'))
+      .flush('Falha', { status: 500, statusText: 'Erro' });
+    expect(falha).toEqual(jasmine.any(FalhaLoginAposRestauracao));
+    http.verify();
   });
 });

@@ -14,16 +14,22 @@ public class UsuarioAutenticado implements UserDetails {
     private final String email;
     private final String senha;
     private final boolean ativo;
+    private final String versaoSessao;
 
     public UsuarioAutenticado(Usuario usuario) {
         this.id = usuario.getIdUsuario();
         this.email = usuario.getEmail();
         this.senha = usuario.getSenha();
         this.ativo = Boolean.TRUE.equals(usuario.getAtivo());
+        this.versaoSessao = usuario.getVersaoSessao();
     }
 
     public Long getId() {
         return id;
+    }
+
+    public String getVersaoSessao() {
+        return versaoSessao;
     }
 
     @Override

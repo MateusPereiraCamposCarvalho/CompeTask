@@ -42,7 +42,7 @@
         <input type="email" formControlName="email" placeholder="E-mail" autocomplete="email"
           [attr.aria-invalid]="cadastroForm.controls['email'].touched && cadastroForm.controls['email'].invalid"
           [attr.aria-describedby]="cadastroForm.controls['email'].touched && cadastroForm.controls['email'].invalid ? 'email-erro' : null"
-          (input)="mensagemErro = ''" />
+          (input)="mensagemErro = ''; contaDesativada = false" />
       </label>
       <p *ngIf="cadastroForm.controls['email'].touched && cadastroForm.controls['email'].invalid" id="email-erro" class="form-error" role="alert">
         {{ cadastroForm.controls['email'].hasError('emailEmUso') ? 'Este e-mail já está cadastrado.' :
@@ -65,7 +65,12 @@
 
       <p *ngIf="mensagemErro" class="form-error" role="alert">{{ mensagemErro }}</p>
 
-      <ion-button class="primary-button" type="submit" expand="block">CADASTRAR</ion-button>
+      <p *ngIf="contaDesativada" role="status">
+        Esta conta está desativada. Para restaurá-la com seus dados anteriores, informe sua senha anterior e confirme.
+      </p>
+      <ion-button class="primary-button" type="submit" expand="block" [disabled]="cadastrando">
+        {{ cadastrando ? 'AGUARDE...' : contaDesativada ? 'RESTAURAR CONTA' : 'CADASTRAR' }}
+      </ion-button>
     </form>
 
     <p class="switch-line">

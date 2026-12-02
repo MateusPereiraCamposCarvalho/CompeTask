@@ -66,6 +66,7 @@ class ChatWebSocketTest {
     @Test
     void transmiteDigitacaoDoUsuarioAutenticadoParaOutroMembro() throws Exception {
         when(jwt.validarToken(anyString())).thenReturn(true);
+        when(jwt.pertenceASessaoAtual(anyString(), any(UsuarioAutenticado.class))).thenReturn(true);
         when(jwt.getEmail("emissor")).thenReturn("emissor");
         when(jwt.getEmail("receptor")).thenReturn("receptor");
         when(usuarios.loadUserByUsername("emissor")).thenReturn(usuario(1L));

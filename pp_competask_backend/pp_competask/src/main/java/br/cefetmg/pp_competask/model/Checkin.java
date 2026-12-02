@@ -31,7 +31,7 @@ public class Checkin {
     @Column(length = 255, nullable = false)
     private String descricao;
 
-    @Column(columnDefinition = "TEXT", nullable = true) //vai mudar isso, por enquanto é porque ta usando base 64
+    @Column(columnDefinition = "TEXT", nullable = true) 
     private String foto;
 
     @Column(length = 255, nullable = false)

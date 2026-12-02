@@ -9,4 +9,5 @@ import br.cefetmg.pp_competask.model.Sessao;
 public interface SessaoRepository extends JpaRepository<Sessao, Long> {
     Optional<Sessao> findByTokenHash(String tokenHash);
     void deleteByTokenHash(String tokenHash);
+    void deleteByUsuarioIdUsuario(Long usuarioId);
 }

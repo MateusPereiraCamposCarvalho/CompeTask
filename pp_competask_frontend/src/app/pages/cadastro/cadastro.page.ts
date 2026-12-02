@@ -6,12 +6,13 @@ import { Camera, CameraDirection, CameraResultType, CameraSource } from '@capaci
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ActionSheetController, IonButton, IonContent, IonIcon } from '@ionic/angular/standalone';
-import { UsuarioService } from 'src/app/services/usuario.service';
+import { FalhaLoginAposRestauracao, UsuarioService } from 'src/app/services/usuario.service';
 import { addIcons } from 'ionicons';
 import { mailOutline, lockClosedOutline, eyeOutline, eyeOffOutline, personOutline, cameraOutline, imageOutline } from 'ionicons/icons';
 import { UsuarioModel } from 'src/app/models/usuario.model';
 import { ToastController } from '@ionic/angular';
 import { AjustarFotoComponent } from '../../components/ajustar-foto/ajustar-foto.component';
+import { finalize } from 'rxjs/operators';
 
 @Component({
   selector: 'app-cadastro',
@@ -30,6 +31,8 @@ export class CadastroPage {
 
   senhaVisivel = false;
   mensagemErro = '';
+  contaDesativada = false;
+  cadastrando = false;
 
   @ViewChild('fileInput') fileInput?: ElementRef<HTMLInputElement>;
   @ViewChild('cameraInput') cameraInput?: ElementRef<HTMLInputElement>;
@@ -155,6 +158,9 @@ export class CadastroPage {
   }
 
   cadastrar(): void {
+    if (this.cadastrando) {
+      return;
+    }
     this.mensagemErro = '';
     if (this.cadastroForm.invalid) {
       this.cadastroForm.markAllAsTouched();
@@ -162,12 +168,36 @@ export class CadastroPage {
     }
 
     const emailEnviado = String(this.cadastroForm.value.email);
-    this.usuarioService.salvar(this.cadastroForm.value).subscribe({
+    const restaurando = this.contaDesativada;
+    this.cadastrando = true;
+    this.usuarioService.salvar(this.cadastroForm.value, restaurando).pipe(
+      finalize(() => this.cadastrando = false),
+    ).subscribe({
       next: (resultado: UsuarioModel) => {
         this.usuarioService.salvarSessao(resultado);
+        if (restaurando) {
+          void this.exibirMensagem('Sua conta foi restaurada com seus dados anteriores.');
+        }
         this.router.navigate(['/tarefas']);
       },
-      error: (erro: HttpErrorResponse) => {
+      error: (erro: HttpErrorResponse | FalhaLoginAposRestauracao) => {
+        if (erro instanceof FalhaLoginAposRestauracao) {
+          this.contaDesativada = false;
+          this.mensagemErro = 'Conta restaurada, mas não foi possível entrar automaticamente. Acesse pela tela de login.';
+          return;
+        }
+        if (erro.status === 400 && erro.error?.message === 'Esta conta está desativada. Para restaurá-la, confirme usando sua senha anterior.') {
+          if (this.cadastroForm.get('email')?.value === emailEnviado) {
+            this.contaDesativada = true;
+          }
+          return;
+        }
+
+        if (erro.status === 400 && erro.error?.message === 'Senha anterior incorreta. A conta continua desativada.') {
+          this.mensagemErro = erro.error.message;
+          return;
+        }
+
         if (erro.status === 400 && erro.error?.message === 'E-mail já cadastrado.') {
           this.informarEmailEmUso(emailEnviado);
           return;
@@ -218,6 +248,7 @@ export class CadastroPage {
 
   ionViewWillEnter() {
     this.mensagemErro = '';
+    this.contaDesativada = false;
     this.cadastroForm.reset();
     this.fotoPreview = null;
     this.cadastroForm.markAsPristine(); // indica que o formulário não foi modificado desde seu estado inicial — remove o estado dirty que poderia disparar validações visuais.

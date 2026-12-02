@@ -56,6 +56,11 @@ public class SessaoService {
         sessoes.deleteByTokenHash(hash(token));
     }
 
+    @Transactional
+    public void revogarTodas(Long usuarioId) {
+        sessoes.deleteByUsuarioIdUsuario(usuarioId);
+    }
+
     private String hash(String token) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")

@@ -66,6 +66,7 @@ O CompeTask reúne em um só lugar:
 - Cadastro, login e verificação de e-mail disponível
 - Sessão persistente com renovação automática do acesso (token de sessão válido por 30 dias)
 - Edição de perfil, foto (com ajuste/recorte) e exclusão de conta
+- A exclusão desativa a conta. Para restaurá-la, cadastre o mesmo e-mail, confirme a restauração e informe a senha anterior; os dados existentes são preservados. Não há recuperação de senha por e-mail.
 - Streak diário de atividade
 
 ### 📝 Tarefas pessoais

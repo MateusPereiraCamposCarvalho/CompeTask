@@ -1,6 +1,7 @@
 package br.cefetmg.pp_competask.service;
 
 import java.io.IOException;
+import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -46,8 +47,11 @@ public class UsuarioService {
 
     @Transactional
     public UsuarioResponseDTO inserir(UsuarioRequestDTO dto){
-        //se não existir pode criar, se existir e estiver desativado ai tem que ver os role
-        if (!usuarioRepository.existsByEmail(dto.getEmail())) {
+        Usuario existente = usuarioRepository.buscarPorEmailParaAlteracao(dto.getEmail());
+        if (existente == null) {
+            if (dto.isRestaurarConta()) {
+                throw new IllegalArgumentException("Conta desativada não encontrada.");
+            }
             Usuario usuario = new Usuario();
             usuario.setAtivo(true);
             usuario.setEmail(dto.getEmail());
@@ -58,7 +62,21 @@ public class UsuarioService {
             return new UsuarioResponseDTO(usuarioRepository.save(usuario));
         }
 
-        throw new IllegalArgumentException("E-mail já cadastrado.");
+        if (Boolean.TRUE.equals(existente.getAtivo())) {
+            throw new IllegalArgumentException("E-mail já cadastrado.");
+        }
+
+        if (!dto.isRestaurarConta()) {
+            throw new IllegalArgumentException("Esta conta está desativada. Para restaurá-la, confirme usando sua senha anterior.");
+        }
+        if (!passwordEncoder.matches(dto.getSenha(), existente.getSenha())) {
+            throw new IllegalArgumentException("Senha anterior incorreta. A conta continua desativada.");
+        }
+
+        sessaoService.revogarTodas(existente.getIdUsuario());
+        existente.setVersaoSessao(UUID.randomUUID().toString());
+        existente.setAtivo(true);
+        return new UsuarioResponseDTO(usuarioRepository.save(existente));
     }
 
     @Transactional(readOnly = true)
@@ -77,7 +95,6 @@ public class UsuarioService {
     public boolean existeEmail(String email) {
         Usuario usuario = usuarioRepository.findByEmail(email);
 
-        // usuário desativado conta como inexistente; reativação de conta pode entrar aqui no futuro
         return usuario != null && usuario.getAtivo();
     }
 

@@ -24,4 +24,6 @@ public class UsuarioRequestDTO {
 
     private String foto;
 
+    private boolean restaurarConta;
+
 }

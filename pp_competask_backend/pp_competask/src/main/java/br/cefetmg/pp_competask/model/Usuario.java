@@ -57,6 +57,9 @@ public class Usuario {
     @Column(nullable = false)
     private Boolean ativo = true;
 
+    @Column(length = 36)
+    private String versaoSessao;
+
     @OneToMany(mappedBy = "usuario", cascade = CascadeType.ALL)
     private List<MembroComunidade> comunidadesVinculadas = new ArrayList<>();
 }

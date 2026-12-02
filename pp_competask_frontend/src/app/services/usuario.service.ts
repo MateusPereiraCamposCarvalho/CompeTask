@@ -2,10 +2,16 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 
 import { UsuarioModel } from '../models/usuario.model';
-import { Observable } from 'rxjs';
-import { map, switchMap, tap } from 'rxjs/operators';
+import { Observable, throwError } from 'rxjs';
+import { catchError, map, switchMap, tap } from 'rxjs/operators';
 import { LembreteEventosService } from './lembrete-eventos.service';
 import { SessaoService } from './sessao.service';
+
+export class FalhaLoginAposRestauracao extends Error {
+  constructor(public readonly causa: unknown) {
+    super('Conta restaurada, mas não foi possível entrar automaticamente.');
+  }
+}
 
 @Injectable({
   providedIn: 'root',
@@ -58,11 +64,14 @@ export class UsuarioService {
   // }
 
   // o cadastro não devolve token, então autentica em seguida
-  salvar(usuario: UsuarioModel): Observable<UsuarioModel> {
-    const payload = this.converterParaBackend(usuario);
+  salvar(usuario: UsuarioModel, restaurarConta = false): Observable<UsuarioModel> {
+    const payload = { ...this.converterParaBackend(usuario), restaurarConta };
 
     return this.http.post<any>(this.API_URL, payload).pipe(
-      switchMap(() => this.login(usuario.email, usuario.senha ?? ''))
+      switchMap(() => this.login(usuario.email, usuario.senha ?? '').pipe(
+        catchError((erro: unknown) => throwError(() =>
+          restaurarConta ? new FalhaLoginAposRestauracao(erro) : erro)),
+      ))
     );
   }
 

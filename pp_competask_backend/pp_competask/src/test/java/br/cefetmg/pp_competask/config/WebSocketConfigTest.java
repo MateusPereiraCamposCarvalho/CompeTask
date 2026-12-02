@@ -19,6 +19,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 import br.cefetmg.pp_competask.model.Usuario;
 import br.cefetmg.pp_competask.repository.MembroComunidadeRepository;
 import br.cefetmg.pp_competask.security.UsuarioAutenticado;
+import br.cefetmg.pp_competask.security.UsuarioDetailsService;
+import br.cefetmg.pp_competask.security.JwtService;
 
 class WebSocketConfigTest {
     private final MembroComunidadeRepository membros = mock(MembroComunidadeRepository.class);
@@ -46,6 +48,29 @@ class WebSocketConfigTest {
                 () -> interceptor.preSend(inscricao("/topico/**"), null));
         assertThrows(MessageDeliveryException.class,
                 () -> interceptor.preSend(mensagem(StompCommand.SEND, "/topico/comunidade/2/digitando"), null));
+    }
+
+    @Test
+    void rejeitaConexaoComTokenDeSessaoAnterior() {
+        WebSocketConfig config = new WebSocketConfig();
+        JwtService jwt = mock(JwtService.class);
+        UsuarioDetailsService detalhes = mock(UsuarioDetailsService.class);
+        Usuario usuario = new Usuario();
+        usuario.setEmail("pessoa@example.test");
+        usuario.setVersaoSessao("nova-versao");
+        when(jwt.validarToken("antigo")).thenReturn(true);
+        when(jwt.getEmail("antigo")).thenReturn(usuario.getEmail());
+        when(detalhes.loadUserByUsername(usuario.getEmail())).thenReturn(new UsuarioAutenticado(usuario));
+        when(jwt.pertenceASessaoAtual(eq("antigo"), any(UsuarioAutenticado.class))).thenReturn(false);
+        ReflectionTestUtils.setField(config, "jwtService", jwt);
+        ReflectionTestUtils.setField(config, "usuarioDetailsService", detalhes);
+        TestRegistration registration = new TestRegistration();
+        config.configureClientInboundChannel(registration);
+        StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.CONNECT);
+        accessor.setNativeHeader("Authorization", "Bearer antigo");
+        Message<byte[]> mensagem = MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
+
+        assertThrows(MessageDeliveryException.class, () -> registration.interceptors().get(0).preSend(mensagem, null));
     }
 
     private Message<byte[]> inscricao(String destino) {

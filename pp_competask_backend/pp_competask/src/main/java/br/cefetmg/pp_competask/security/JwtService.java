@@ -2,6 +2,7 @@ package br.cefetmg.pp_competask.security;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import java.util.Objects;
 
 import javax.crypto.SecretKey;
 
@@ -33,6 +34,7 @@ public class JwtService {
         return Jwts.builder()
                 .subject(usuario.getEmail())
                 .claim("id", usuario.getIdUsuario())
+                .claim("versaoSessao", usuario.getVersaoSessao())
                 .issuedAt(agora)
                 .expiration(new Date(agora.getTime() + expiration))
                 .signWith(getChave())
@@ -50,6 +52,10 @@ public class JwtService {
         } catch (JwtException | IllegalArgumentException e) {
             return false;
         }
+    }
+
+    public boolean pertenceASessaoAtual(String token, UsuarioAutenticado usuario) {
+        return Objects.equals(getClaims(token).get("versaoSessao", String.class), usuario.getVersaoSessao());
     }
 
     private Claims getClaims(String token) {

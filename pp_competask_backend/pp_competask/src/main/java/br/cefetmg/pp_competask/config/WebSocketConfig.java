@@ -24,6 +24,7 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 import br.cefetmg.pp_competask.security.JwtService;
 import br.cefetmg.pp_competask.security.TokenUtils;
 import br.cefetmg.pp_competask.security.UsuarioDetailsService;
+import br.cefetmg.pp_competask.security.UsuarioAutenticado;
 import br.cefetmg.pp_competask.security.UsuarioLogado;
 import br.cefetmg.pp_competask.repository.MembroComunidadeRepository;
 
@@ -58,8 +59,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
                     try {
                         UserDetails usuario = usuarioDetailsService.loadUserByUsername(jwtService.getEmail(token));
-                        if (!usuario.isEnabled()) {
-                            throw new MessageDeliveryException("Usuário inativo.");
+                        if (!(usuario instanceof UsuarioAutenticado autenticado) || !usuario.isEnabled()
+                                || !jwtService.pertenceASessaoAtual(token, autenticado)) {
+                            throw new MessageDeliveryException("Usuário inativo ou sessão inválida.");
                         }
                         accessor.setUser(new UsernamePasswordAuthenticationToken(usuario, null,
                                 usuario.getAuthorities()));
