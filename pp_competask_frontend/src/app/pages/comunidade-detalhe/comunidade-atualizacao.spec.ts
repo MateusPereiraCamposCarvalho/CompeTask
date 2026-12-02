@@ -1,4 +1,4 @@
-import { fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { fakeAsync, flushMicrotasks, TestBed, tick } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { ChatService } from '../../services/chat.service';
@@ -18,6 +18,28 @@ describe('Atualização da comunidade', () => {
   let pagina: ComunidadeDetalhePage;
   let comunidades: jasmine.SpyObj<ComunidadesService>;
   let checkins: jasmine.SpyObj<CheckinsService>;
+
+  function criarFoto(largura: number, altura: number): Promise<File> {
+    const canvas = document.createElement('canvas');
+    canvas.width = largura;
+    canvas.height = altura;
+    const contexto = canvas.getContext('2d');
+    if (!contexto) {
+      return Promise.reject(new Error('Canvas indisponível no teste.'));
+    }
+
+    contexto.fillStyle = '#238baf';
+    contexto.fillRect(0, 0, largura, altura);
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          reject(new Error('Não foi possível gerar a foto de teste.'));
+          return;
+        }
+        resolve(new File([blob], 'foto.jpg', { type: 'image/jpeg' }));
+      }, 'image/jpeg', 0.95);
+    });
+  }
 
   beforeEach(() => {
     comunidades = jasmine.createSpyObj('ComunidadesService', ['listarTarefas', 'listarMensagens', 'buscarRanking', 'listarMembros']);
@@ -65,6 +87,7 @@ describe('Atualização da comunidade', () => {
     pagina.checkinTitulo = 'Feito';
     pagina.fotoArquivo = new File(['foto'], 'foto.jpg');
     pagina.publicarCheckin();
+    flushMicrotasks();
     expect(pagina.mensagemAcao).toContain('Check-in realizado!');
     tick(4999);
     expect(pagina.mensagemAcao).toContain('Check-in realizado!');
@@ -75,8 +98,35 @@ describe('Atualização da comunidade', () => {
     pagina.checkinTitulo = 'Feito';
     pagina.fotoArquivo = new File(['foto'], 'foto.jpg');
     pagina.publicarCheckin();
+    flushMicrotasks();
     pagina.mensagemAcao = 'Outro erro';
     tick(5000);
     expect(pagina.mensagemAcao).toBe('Outro erro');
   }));
+
+  it('compacta fotos grandes antes de enviá-las', async () => {
+    const fotoOriginal = await criarFoto(2400, 1600);
+    pagina.tarefas = [{ ...tarefa }];
+    pagina.checkinTarefaId = '2';
+    pagina.checkinTitulo = 'Feito';
+    pagina.fotoArquivo = fotoOriginal;
+
+    await pagina.publicarCheckin();
+
+    const fotoEnviada = checkins.enviarImagem.calls.mostRecent().args[0];
+    expect(fotoEnviada.type).toBe('image/jpeg');
+    expect(fotoEnviada.size).toBeLessThan(fotoOriginal.size);
+  });
+
+  it('mantém fotos JPEG pequenas sem recodificá-las', async () => {
+    const fotoOriginal = await criarFoto(800, 600);
+    pagina.tarefas = [{ ...tarefa }];
+    pagina.checkinTarefaId = '2';
+    pagina.checkinTitulo = 'Feito';
+    pagina.fotoArquivo = fotoOriginal;
+
+    await pagina.publicarCheckin();
+
+    expect(checkins.enviarImagem.calls.mostRecent().args[0]).toBe(fotoOriginal);
+  });
 });

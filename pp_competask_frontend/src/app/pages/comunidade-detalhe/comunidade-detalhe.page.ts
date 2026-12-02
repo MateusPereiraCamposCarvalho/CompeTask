@@ -309,7 +309,7 @@ export class ComunidadeDetalhePage implements OnDestroy {
     this.limparCheckin();
   }
 
-  publicarCheckin(): void {
+  async publicarCheckin(): Promise<void> {
     const usuarioAtual = this.usuarioService.obterUsuarioSessao();
     const tarefa = this.tarefas.find((item) => item.id === this.checkinTarefaId);
 
@@ -321,7 +321,16 @@ export class ComunidadeDetalhePage implements OnDestroy {
     }
 
     this.checkinEnviando = true;
-    this.checkinsService.enviarImagem(this.fotoArquivo).subscribe({
+    let fotoParaEnviar: File;
+    try {
+      fotoParaEnviar = await this.prepararFotoParaEnvio(this.fotoArquivo);
+    } catch {
+      this.checkinEnviando = false;
+      this.mensagemAcao = 'Não foi possível preparar a foto para envio.';
+      return;
+    }
+
+    this.checkinsService.enviarImagem(fotoParaEnviar).subscribe({
       next: (imagem) => {
         this.checkinsService.criar({
           usuarioId: Number(usuarioAtual.id),
@@ -343,6 +352,67 @@ export class ComunidadeDetalhePage implements OnDestroy {
         });
       },
       error: (erro: HttpErrorResponse) => this.tratarErroCheckin(erro),
+    });
+  }
+
+  private prepararFotoParaEnvio(arquivo: File): Promise<File> {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(arquivo.type)) {
+      return Promise.resolve(arquivo);
+    }
+
+    return new Promise((resolve, reject) => {
+      const imagem = new Image();
+      const url = URL.createObjectURL(arquivo);
+      imagem.onload = () => {
+        URL.revokeObjectURL(url);
+        const larguraOriginal = imagem.naturalWidth;
+        const alturaOriginal = imagem.naturalHeight;
+
+        if (!larguraOriginal || !alturaOriginal) {
+          reject(new Error('A foto não possui dimensões válidas.'));
+          return;
+        }
+
+        const escala = Math.min(1, 1600 / Math.max(larguraOriginal, alturaOriginal));
+        if (escala === 1 && arquivo.type === 'image/jpeg' && arquivo.size <= 500 * 1024) {
+          resolve(arquivo);
+          return;
+        }
+
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(larguraOriginal * escala));
+          canvas.height = Math.max(1, Math.round(alturaOriginal * escala));
+          const contexto = canvas.getContext('2d');
+          if (!contexto) {
+            reject(new Error('Não foi possível preparar a foto.'));
+            return;
+          }
+
+          contexto.fillStyle = '#fff';
+          contexto.fillRect(0, 0, canvas.width, canvas.height);
+          contexto.drawImage(imagem, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob((blob) => {
+            if (!blob) {
+              reject(new Error('Não foi possível compactar a foto.'));
+              return;
+            }
+
+            const nome = arquivo.name.replace(/\.[^.]+$/, '') || 'checkin';
+            resolve(new File([blob], `${nome}.jpg`, {
+              type: 'image/jpeg',
+              lastModified: arquivo.lastModified,
+            }));
+          }, 'image/jpeg', 0.82);
+        } catch (erro) {
+          reject(erro);
+        }
+      };
+      imagem.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('Não foi possível ler a foto.'));
+      };
+      imagem.src = url;
     });
   }
 
