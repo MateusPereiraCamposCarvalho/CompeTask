@@ -1,8 +1,12 @@
 package br.cefetmg.pp_competask.service;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.time.Instant;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,8 +14,13 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import br.cefetmg.pp_competask.controller.UsuarioController;
 import br.cefetmg.pp_competask.dto.UsuarioRequestDTO;
 import br.cefetmg.pp_competask.model.Sessao;
 import br.cefetmg.pp_competask.model.Tarefa;
@@ -101,6 +110,42 @@ class RestauracaoContaTest {
         var resultado = service.inserir(pedido);
         assertTrue(usuarios.findById(resultado.getIdUsuario()).orElseThrow().getAtivo());
         assertThrows(IllegalArgumentException.class, () -> service.inserir(pedido));
+    }
+
+    @Test
+    void endpointDesativaEInformaRestauracaoAoCadastrarMesmoEmail() throws Exception {
+        UsuarioController controller = new UsuarioController();
+        org.springframework.test.util.ReflectionTestUtils.setField(controller, "usuarioService", service);
+        var mvc = MockMvcBuilders.standaloneSetup(controller).build();
+        String corpo = """
+                {"nome":"Pessoa","email":"teste-restauracao@example.test","senha":"senha-antiga"}
+                """;
+        mvc.perform(post("/api/v1/usuarios").contentType(MediaType.APPLICATION_JSON).accept(MediaType.APPLICATION_JSON).content(corpo))
+                .andExpect(status().isCreated());
+
+        Usuario usuario = usuarios.findByEmail("teste-restauracao@example.test");
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(new UsuarioAutenticado(usuario), null, List.of()));
+        try {
+            mvc.perform(patch("/api/v1/usuarios/me/excluir"))
+                    .andExpect(status().isOk());
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+        entityManager.flush();
+        entityManager.clear();
+
+        mvc.perform(post("/api/v1/usuarios").contentType(MediaType.APPLICATION_JSON).accept(MediaType.APPLICATION_JSON).content(corpo))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(
+                        "Esta conta está desativada. Para restaurá-la, confirme usando sua senha anterior."));
+
+        String restauracao = """
+                {"nome":"Pessoa","email":"teste-restauracao@example.test","senha":"senha-antiga","restaurarConta":true}
+                """;
+        mvc.perform(post("/api/v1/usuarios").contentType(MediaType.APPLICATION_JSON).accept(MediaType.APPLICATION_JSON).content(restauracao))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.idUsuario").value(usuario.getIdUsuario()));
     }
 
     private UsuarioRequestDTO pedido(String email, String senha) {
